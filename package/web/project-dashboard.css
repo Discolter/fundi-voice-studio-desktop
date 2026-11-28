@@ -2,6 +2,9 @@
 .shell:has(> .main > .content > .section-bar #sort-select) {
   --project-control: color-mix(in srgb, var(--side) 84%, var(--panel2));
   --project-base: color-mix(in srgb, var(--surface) 84%, var(--bg));
+  --project-card-top-base: #222;
+  --project-card-bottom-base: #121212;
+  --project-card-tint-strength: 28%;
   --project-sheen: #f0f4ff;
   --project-shadow: #060c17;
   --project-favorite: #ffae58;
@@ -15,6 +18,9 @@
   --project-count-green: #7fe5b7;
 
   body:is([data-theme="light"], [data-theme="silver"]) & {
+    --project-card-top-base: #fff;
+    --project-card-bottom-base: #ebebeb;
+    --project-card-tint-strength: 14%;
     --project-sheen: #fff;
     --project-shadow: #455974;
     --project-favorite: #934a12;
@@ -152,26 +158,27 @@
 
   & .project-card.compact-project {
     --project-tint: var(--project-cover-tint, var(--accent, var(--brand1)));
+    /* Both ends carry the cover hue. Neutral bases change the brightness without shifting it. */
+    --project-card-top: color-mix(in srgb, var(--project-tint) var(--project-card-tint-strength), var(--project-card-top-base));
+    --project-card-bottom: color-mix(in srgb, var(--project-tint) var(--project-card-tint-strength), var(--project-card-bottom-base));
     display: flex;
     flex-direction: column;
     min-height: 203px;
     padding: 17px 19px 13px;
-    border: 1px solid color-mix(in srgb, var(--project-tint) 34%, var(--project-base));
-    border-top-color: color-mix(in srgb, var(--project-tint) 60%, var(--project-base));
-    border-bottom-color: color-mix(in srgb, var(--project-shadow) 34%, var(--project-base));
+    border: 1px solid color-mix(in srgb, var(--project-sheen) 10%, var(--project-card-top));
+    border-top-color: color-mix(in srgb, var(--project-sheen) 18%, var(--project-card-top));
+    border-bottom-color: color-mix(in srgb, black 24%, var(--project-card-bottom));
     border-radius: 17px;
-    background:
-      radial-gradient(ellipse 112% 100% at 0% 0%, color-mix(in srgb, var(--project-tint) 27%, transparent), transparent 77%) top / 100% 132px no-repeat,
-      linear-gradient(157deg, color-mix(in srgb, var(--project-sheen) 10%, var(--project-base)), var(--project-base) 83%);
+    background: linear-gradient(157deg, var(--project-card-top), var(--project-card-bottom));
     box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--project-sheen) 20%, transparent),
-      inset 0 -2px 0 color-mix(in srgb, var(--project-shadow) 50%, transparent),
+      inset 0 1px 0 color-mix(in srgb, var(--project-sheen) 14%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, black 32%, transparent),
       0 3px 5px color-mix(in srgb, var(--project-shadow) 32%, transparent),
       0 12px 20px -7px color-mix(in srgb, var(--project-shadow) 60%, transparent);
   }
 
   & .project-card.compact-project:hover {
-    border-color: color-mix(in srgb, var(--project-tint) 65%, var(--project-base));
+    border-color: color-mix(in srgb, var(--project-tint) 45%, var(--project-card-top));
     transform: translateY(-2px);
   }
 
@@ -202,7 +209,7 @@
   }
 
   & .project-card-main .project-picture:has(.mini-emblem) {
-    background: color-mix(in srgb, var(--project-tint) 18%, var(--project-base));
+    background: color-mix(in srgb, var(--project-tint) 18%, var(--project-card-top));
   }
 
   & .project-card-main .mini-emblem .cover-art {
@@ -248,7 +255,7 @@
   & .project-progress-bar {
     --project-progress-color: var(--muted);
     height: 6px;
-    background: color-mix(in srgb, var(--text) 18%, var(--project-base));
+    background: color-mix(in srgb, var(--text) 18%, var(--project-card-bottom, var(--project-base)));
   }
 
   & .project-progress-bar[data-progress="red"] { --project-progress-color: var(--project-progress-red); }
