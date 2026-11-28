@@ -1,0 +1,273 @@
+/* The project toolbar identifies this screen in every tab and layout, even with no results. */
+.shell:has(> .main > .content > .section-bar #sort-select) {
+  --project-control: color-mix(in srgb, var(--side) 84%, var(--panel2));
+  --project-base: color-mix(in srgb, var(--surface) 84%, var(--bg));
+  --project-sheen: #f0f4ff;
+  --project-shadow: #060c17;
+  --project-favorite: #ffae58;
+  --project-toolbar-ink: color-mix(in srgb, var(--text) 80%, var(--muted));
+  --project-progress-red: #ff7188;
+  --project-progress-orange: #ff9245;
+  --project-progress-yellow: #ffda59;
+  --project-progress-green: #2be09a;
+  --project-count-red: #ff8f9c;
+  --project-count-yellow: #ffe078;
+  --project-count-green: #7fe5b7;
+
+  body:is([data-theme="light"], [data-theme="silver"]) & {
+    --project-sheen: #fff;
+    --project-shadow: #455974;
+    --project-favorite: #934a12;
+    --project-progress-red: #ca3b54;
+    --project-progress-orange: #b5521b;
+    --project-progress-yellow: #986809;
+    --project-progress-green: #207c57;
+    --project-count-red: #a82c40;
+    --project-count-yellow: #80580b;
+    --project-count-green: #176d4a;
+  }
+
+  body:is([data-theme="aurora"], [data-theme="living-sunset"]) & > .main {
+    --project-base: #192334;
+    --project-add-background: linear-gradient(112deg, #7bb0fc, #b7c4ee 60%, #d8adb9);
+    background-color: #435574;
+    background-image:
+      radial-gradient(ellipse 84% 94% at 11% 25%, #4c76af, transparent 79%),
+      radial-gradient(ellipse 84% 100% at 102% 100%, #a36955, transparent 85%),
+      linear-gradient(129deg, #385781, #535168 61%, #6d4f4e);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    background-position: 0% 5%, 100% 95%, 15% 100%;
+  }
+
+  body[data-theme="living-sunset"] & > .main {
+    background-size: 112% 115%, 114% 116%, 112% 114%;
+  }
+
+  & > .main > .topbar {
+    min-height: 58px;
+    padding-block: 7px;
+    background: color-mix(in srgb, var(--project-control) 75%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--text) 10%, transparent);
+  }
+
+  & > .main > .topbar .site-mode-switch {
+    margin-inline-start: 9px;
+    background: var(--project-control);
+  }
+
+  & > .main > .topbar :is(.search, .studio-refresh-button) {
+    background: var(--project-control);
+  }
+
+  & > .main > .topbar .studio-refresh-button:hover:not(:disabled) {
+    background: var(--panel2);
+  }
+
+  & > .main > .content {
+    padding-top: 28px;
+  }
+
+  & .page-head {
+    margin-bottom: 22px;
+  }
+
+  & .page-head h1 {
+    font-weight: 650;
+  }
+
+  & .page-head .btn.primary {
+    min-height: 38px;
+    background: var(--project-add-background, var(--gradient));
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--project-shadow) 18%, transparent);
+  }
+
+  & .section-bar {
+    margin-bottom: 17px;
+  }
+
+  & .filter-tab {
+    color: var(--project-toolbar-ink);
+    font-weight: 600;
+  }
+
+  & .filter-tab.active {
+    background: var(--project-control);
+    color: var(--text);
+    box-shadow: inset 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  }
+
+  & .view-tools :is(.fv-select-trigger, .view-switch) {
+    background: var(--project-control);
+    border-color: color-mix(in srgb, var(--text) 13%, var(--project-control));
+  }
+
+  & .view-tools .fv-select {
+    min-width: min(210px, 54vw);
+  }
+
+  & .view-tools .fv-select-trigger {
+    min-height: 39px;
+  }
+
+  & .view-tools .fv-select-trigger:is(:hover, [aria-expanded="true"]) {
+    border-color: var(--lime);
+  }
+
+  & .view-switch {
+    border-radius: 9px;
+  }
+
+  & .view-switch button {
+    display: grid;
+    width: 26px;
+    height: 28px;
+    place-items: center;
+    padding: 0;
+    color: var(--muted);
+    border-radius: 6px;
+  }
+
+  & .view-switch button:is(:hover, .active) {
+    color: var(--text);
+    background: var(--panel2);
+  }
+
+  & .project-priority-heading {
+    min-height: 31px;
+  }
+
+  & .project-priority-heading::after {
+    margin-inline-start: 6px;
+    background: color-mix(in srgb, var(--priority-color) 42%, transparent);
+  }
+
+  & .project-priority-count {
+    background: color-mix(in srgb, var(--priority-color) 22%, var(--project-control));
+  }
+
+  & .projects-grid {
+    gap: 14px;
+  }
+
+  & .project-card.compact-project {
+    --project-tint: var(--accent, var(--brand1));
+    display: flex;
+    flex-direction: column;
+    min-height: 203px;
+    padding: 17px 19px 13px;
+    border: 1px solid color-mix(in srgb, var(--project-tint) 34%, var(--project-base));
+    border-top-color: color-mix(in srgb, var(--project-tint) 60%, var(--project-base));
+    border-bottom-color: color-mix(in srgb, var(--project-shadow) 34%, var(--project-base));
+    border-radius: 17px;
+    background:
+      radial-gradient(ellipse 112% 100% at 0% 0%, color-mix(in srgb, var(--project-tint) 27%, transparent), transparent 77%) top / 100% 132px no-repeat,
+      linear-gradient(157deg, color-mix(in srgb, var(--project-sheen) 10%, var(--project-base)), var(--project-base) 83%);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--project-sheen) 20%, transparent),
+      inset 0 -2px 0 color-mix(in srgb, var(--project-shadow) 50%, transparent),
+      0 3px 5px color-mix(in srgb, var(--project-shadow) 32%, transparent),
+      0 12px 20px -7px color-mix(in srgb, var(--project-shadow) 60%, transparent);
+  }
+
+  & .project-card.compact-project:hover {
+    border-color: color-mix(in srgb, var(--project-tint) 65%, var(--project-base));
+    transform: translateY(-2px);
+  }
+
+  & .project-card-main {
+    gap: 5px;
+  }
+
+  & .project-card-name {
+    margin-inline: 7px 2px;
+  }
+
+  & .project-card-name .card-title {
+    font-size: 15px;
+    font-weight: 650;
+    line-height: 1.35;
+  }
+
+  & .compact-project .card-meta {
+    color: var(--project-toolbar-ink);
+  }
+
+  & .project-card-main .project-picture {
+    box-shadow: 0 4px 8px color-mix(in srgb, var(--project-shadow) 55%, transparent);
+  }
+
+  & .project-card-main > .icon-btn {
+    width: 29px;
+    height: 29px;
+    margin: -3px -1px 0 0;
+  }
+
+  & .compact-project .icon-btn {
+    color: var(--project-toolbar-ink);
+  }
+
+  & .compact-project .icon-btn.faved {
+    color: var(--project-favorite);
+  }
+
+  & .compact-project .icon-btn.faved svg {
+    fill: color-mix(in srgb, currentColor 15%, transparent);
+  }
+
+  & .compact-project .card-stage {
+    gap: 4px 8px;
+    margin: 16px 0 13px;
+  }
+
+  & .compact-project .card-stage :is(.stage-badge, .fv-age) {
+    border-radius: 999px;
+  }
+
+  & .compact-project .card-stage .stage-badge[data-stage="unset"] {
+    color: var(--project-toolbar-ink);
+  }
+
+  & :is(.compact-project, .projects-table) .fv-project-episode .fv-select-trigger:not(:hover, [aria-expanded="true"]) {
+    background: color-mix(in srgb, var(--text) 5%, transparent);
+    border-color: color-mix(in srgb, var(--text) 15%, transparent);
+  }
+
+  & .project-progress-bar {
+    --project-progress-color: var(--muted);
+    height: 6px;
+    background: color-mix(in srgb, var(--text) 18%, var(--project-base));
+  }
+
+  & .project-progress-bar[data-progress="red"] { --project-progress-color: var(--project-progress-red); }
+  & .project-progress-bar[data-progress="orange"] { --project-progress-color: var(--project-progress-orange); }
+  & .project-progress-bar[data-progress="yellow"] { --project-progress-color: var(--project-progress-yellow); }
+  & .project-progress-bar[data-progress="green"] { --project-progress-color: var(--project-progress-green); }
+
+  & .project-role-progress[data-progress="red"] { --project-count-color: var(--project-count-red); }
+  & .project-role-progress[data-progress="yellow"] { --project-count-color: var(--project-count-yellow); }
+  & .project-role-progress[data-progress="green"] { --project-count-color: var(--project-count-green); }
+
+  & .project-role-progress :is(.project-accepted-count, .project-remaining-count b) {
+    color: var(--project-count-color, var(--text));
+  }
+
+  & .compact-card-actions {
+    margin-top: auto;
+    padding-top: 9px;
+    border-top-color: color-mix(in srgb, var(--text) 9%, transparent);
+  }
+
+  & .table-wrap:has(> .projects-table) {
+    background: linear-gradient(162deg, var(--surface2), var(--project-base) 85%);
+    border-color: color-mix(in srgb, var(--text) 20%, var(--project-base));
+    border-radius: 14px;
+    box-shadow: 0 7px 14px color-mix(in srgb, var(--project-shadow) 24%, transparent);
+  }
+
+  @media (max-width: 580px) {
+    & > .main > .content { padding-top: 22px; }
+    & .project-card.compact-project { padding-inline: 16px; }
+    & .view-tools .fv-select-trigger { min-height: 36px; }
+  }
+}
