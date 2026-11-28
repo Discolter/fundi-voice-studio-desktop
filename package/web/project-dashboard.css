@@ -4,7 +4,10 @@
   --project-base: color-mix(in srgb, var(--surface) 84%, var(--bg));
   --project-card-top-base: #222;
   --project-card-bottom-base: #121212;
-  --project-card-tint-strength: 28%;
+  --project-card-tint-strength: 40%;
+  --project-card-top-lightness: 0.48;
+  --project-card-bottom-lightness: 0.415;
+  --project-card-chroma-limit: 0.13;
   --project-sheen: #f0f4ff;
   --project-shadow: #060c17;
   --project-favorite: #ffae58;
@@ -20,7 +23,10 @@
   body:is([data-theme="light"], [data-theme="silver"]) & {
     --project-card-top-base: #fff;
     --project-card-bottom-base: #ebebeb;
-    --project-card-tint-strength: 14%;
+    --project-card-tint-strength: 20%;
+    --project-card-top-lightness: 0.965;
+    --project-card-bottom-lightness: 0.91;
+    --project-card-chroma-limit: 0.055;
     --project-sheen: #fff;
     --project-shadow: #455974;
     --project-favorite: #934a12;
@@ -158,6 +164,7 @@
 
   & .project-card.compact-project {
     --project-tint: var(--project-cover-tint, var(--accent, var(--brand1)));
+    --muted: var(--project-toolbar-ink);
     /* Both ends carry the cover hue. Neutral bases change the brightness without shifting it. */
     --project-card-top: color-mix(in srgb, var(--project-tint) var(--project-card-tint-strength), var(--project-card-top-base));
     --project-card-bottom: color-mix(in srgb, var(--project-tint) var(--project-card-tint-strength), var(--project-card-bottom-base));
@@ -175,6 +182,22 @@
       inset 0 -2px 0 color-mix(in srgb, black 32%, transparent),
       0 3px 5px color-mix(in srgb, var(--project-shadow) 32%, transparent),
       0 12px 20px -7px color-mix(in srgb, var(--project-shadow) 60%, transparent);
+  }
+
+  @supports (color: oklch(from red 0.48 min(calc(c * 1.2), 0.13) h)) {
+    & .project-card.compact-project {
+      /* Control perceived brightness independently of chroma so dark cover colors stay vivid. */
+      --project-card-top: oklch(from var(--project-tint) var(--project-card-top-lightness) min(calc(c * 1.2), var(--project-card-chroma-limit)) h);
+      --project-card-bottom: oklch(from var(--project-tint) var(--project-card-bottom-lightness) min(calc(c * 1.2), var(--project-card-chroma-limit)) h);
+    }
+  }
+
+  body:not([data-theme="light"], [data-theme="silver"]) & .project-card.compact-project {
+    --project-count-red: #ffcad2;
+
+    & .card-stage :is(.stage-badge, .fv-age) {
+      background-image: linear-gradient(#0005, #0005);
+    }
   }
 
   & .project-card.compact-project:hover {
@@ -243,7 +266,7 @@
     border-radius: 999px;
   }
 
-  & .compact-project .card-stage .stage-badge[data-stage="unset"] {
+  & .compact-project .card-stage .stage-badge:is([data-stage="prep"], [data-stage="unset"]) {
     color: var(--project-toolbar-ink);
   }
 
