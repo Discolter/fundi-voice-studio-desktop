@@ -151,7 +151,7 @@
   }
 
   & .project-card.compact-project {
-    --project-tint: var(--accent, var(--brand1));
+    --project-tint: var(--project-cover-tint, var(--accent, var(--brand1)));
     display: flex;
     flex-direction: column;
     min-height: 203px;
@@ -189,12 +189,24 @@
     line-height: 1.35;
   }
 
+  & .project-card-name .card-title:hover {
+    color: color-mix(in srgb, var(--text) 74%, var(--project-tint));
+  }
+
   & .compact-project .card-meta {
     color: var(--project-toolbar-ink);
   }
 
   & .project-card-main .project-picture {
     box-shadow: 0 4px 8px color-mix(in srgb, var(--project-shadow) 55%, transparent);
+  }
+
+  & .project-card-main .project-picture:has(.mini-emblem) {
+    background: color-mix(in srgb, var(--project-tint) 18%, var(--project-base));
+  }
+
+  & .project-card-main .mini-emblem .cover-art {
+    color: color-mix(in srgb, var(--text) 45%, var(--project-tint));
   }
 
   & .project-card-main > .icon-btn {
