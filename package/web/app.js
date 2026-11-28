@@ -17,9 +17,10 @@ import {matchingCharacterRoles,assignedCharacterActors,addActorsToCharacter} fro
 import {parseAssCharacters,decodeAssFile,normalizeAssCharacter,matchAssRole,applyAssCastImport,previousAssEpisode} from './ass-role-import.js';
 import {parseTextCast,planTextCast,applyTextCastPlan} from './text-cast-import.js';
 import {vacationReviewRows,availableReplacementActors,reassignVacationRole,vacationReviewCandidates,addVacationReviewCandidates,removeVacationReviewCandidate} from './vacation-review.js';
-import {actorWorkloadRows,actorWorkloadGroups} from './actor-workload.js';
+import {actorDirectoryData,ACTOR_PANEL_TABS} from './actor-directory.js';
+import {renderActorDirectory} from './actor-directory-view.js';
 import {roleDeliverySnapshot,trackRoleDeliveries} from './actor-statistics.js';
-import {actorSubtabs,renderActorStatistics} from './actor-statistics-view.js';
+import {renderActorStatistics} from './actor-statistics-view.js';
 import {ROLE_VOICE_OPTIONS,validRoleVoice,roleVoiceLabel,roleVoiceFromActor,applyRoleVoiceFromActor,episodeActorWorkload,rankActorsForRole} from './casting-assistant.js';
 import {installVisualSelects} from './visual-selects.js';
 import {colorProjectCards} from './project-cover-colors.js';
@@ -82,10 +83,12 @@ let roleCastCheck=null;
 const rolePublicationResults=new Map();
 let roleSyncConflicts=[],roleSyncDecisions=[],taskSyncConflicts=[],taskSyncChoices=[];
 let textCastDraft=null;
-let ui={siteMode:'studio',sitePage:'releases',page:'projects',query:'',filter:'all',sort:'recent',layout:'grid',project:null,episode:null,tab:'roles',actorExpanded:[],actorSubtab:'list',actorStatSort:'speed',actorStatIncludeArchive:true,actorRegistrationFilter:'all',debtActor:'',debtStatus:'all',debtProject:'all',roleFilter:'all',roleActor:'all',roleCharacter:'all',roleAssignment:'all',roleOrder:'original',myRoleOrder:'original',taskPriority:'all',taskOrder:'priority',taskStatus:'all',taskLines:'all',taskActor:'all',taskProject:'all',workloadIncludeArchive:false,workloadQuery:''};
+let ui={siteMode:'studio',sitePage:'releases',page:'projects',query:'',filter:'all',sort:'recent',layout:'grid',project:null,episode:null,tab:'roles',actorExpanded:[],actorSubtab:'list',actorStatSort:'speed',actorStatIncludeArchive:true,actorRegistrationFilter:'all',debtActor:'',debtStatus:'all',debtProject:'all',roleFilter:'all',roleActor:'all',roleCharacter:'all',roleAssignment:'all',roleOrder:'original',myRoleOrder:'original',taskPriority:'all',taskOrder:'priority',taskStatus:'all',taskLines:'all',taskActor:'all',taskProject:'all',workloadIncludeArchive:false,workloadQuery:'',actorCast:'all',actorGender:'all',actorStatus:'all',actorLoad:'all',actorProject:'all',actorSort:'name',actorFavorites:[],actorSelected:'',actorPanel:'overview'};
 try{const saved=JSON.parse(localStorage.getItem(UIKEY)||'{}');ui.layout=saved.layout==='table'?'table':'grid';ui.sort=['recent','due','name','progress'].includes(saved.sort)?saved.sort:'recent';ui.actorExpanded=Array.isArray(saved.actorExpanded)?saved.actorExpanded.filter(k=>typeof k==='string'&&/^(?:cast:(?:main|support|unspecified)|voice:(?:main|support|unspecified):(?:male|female|unspecified))$/.test(k)):[];  ui.taskPriority=TASK_PRIORITIES.some(([key])=>key===saved.taskPriority)?saved.taskPriority:'all';
   ui.taskOrder=validTaskOrder(saved.taskOrder);
   ui.workloadIncludeArchive=saved.workloadIncludeArchive===true;
+  ui.actorFavorites=Array.isArray(saved.actorFavorites)?[...new Set(saved.actorFavorites.filter(id=>typeof id==='string'&&id.length<=80))]:[];
+  ui.actorSort=['name','load-desc','load-asc'].includes(saved.actorSort)?saved.actorSort:'name';
   ui.myRoleOrder=validMyRoleOrder(saved.myRoleOrder);
   ui.taskStatus=validTaskStatusFilter(saved.taskStatus);
   ui.taskLines=validTaskLineFilter(saved.taskLines);
@@ -126,7 +129,7 @@ const myRoleRows=(s,options)=>{
 const debtRows=(s,options)=>storedDebtRows(s===state?withRoleReviews(s,cloud.reviews||[]):s,options);
 const counts=()=>({projects:activeProjects().length,actors:(state.actors||[]).filter(a=>!a.retiredAt).length,mytasks:myRoleRows(state).length,debts:debtRows(state).length,review:vacationReviewRows(state,cloud.vacations||[]).length});
 const studioResourceNavs=[['reserves','users','Запас'],['software','file','Студийное ПО']];
-const navs=[['projects','grid','Проекты'],['mytasks','tasks','Мои задачи'],['debts','debts','Долги'],['casting','mic','Кастинг'],['actors','users','Актёры'],['workload','workload','Нагрузка'],['actorportal','shield','Доступ актёров']];
+const navs=[['projects','grid','Проекты'],['mytasks','tasks','Мои задачи'],['debts','debts','Долги'],['casting','mic','Кастинг'],['actors','users','Актёры'],['actorportal','shield','Доступ актёров']];
 let recoveryRequests=[],recoveryCode='';
 const vacationFor=id=>(cloud.vacations||[]).find(v=>v.actorId===id&&(v.status==='active'||v.status==='planned'));
 const activeVacation=id=>vacationFor(id)?.status==='active';
@@ -185,6 +188,7 @@ const studioNavigation=createStudioNavigation({
   read:()=>({
     siteMode:ui.siteMode,sitePage:ui.sitePage,page:ui.page,
     project:ui.project,episode:ui.episode,tab:ui.tab,
+    actor:ui.page==='actors'?{id:ui.actorSelected,panel:ui.actorPanel,subtab:ui.actorSubtab}:null,
     reserve:ui.page==='reserves'?studioResources.reserveSelection():null,
     cabinet:ui.siteMode==='cabinet'?actorCabinet.navigationState():null
   }),
@@ -192,7 +196,13 @@ const studioNavigation=createStudioNavigation({
     ui.siteMode=['studio','site','cabinet'].includes(route.siteMode)?route.siteMode:'studio';
     ui.sitePage=['releases','news','notifications','ratings','users'].includes(route.sitePage)?route.sitePage:'releases';
     const sections=['projects','archive','hidden','detail','mytasks','debts','actors','workload','actorportal','settings','review','vacations','recovery','reserves','software'];
-    ui.page=sections.includes(route.page)?route.page:'projects';
+    ui.page=route.page==='workload'?'actors':sections.includes(route.page)?route.page:'projects';
+    if(route.page==='workload')ui.actorSubtab='list';
+    else if(ui.page==='actors'&&route.actor){
+      ui.actorSelected=state.actors.some(a=>a.id===route.actor.id&&!a.retiredAt)?route.actor.id:'';
+      ui.actorPanel=ACTOR_PANEL_TABS.some(([key])=>key===route.actor.panel)?route.actor.panel:'overview';
+      ui.actorSubtab=route.actor.subtab==='stats'?'stats':'list';
+    }
     if(ui.page==='reserves')studioResources.openReserve(typeof route.reserve==='string'?route.reserve:'');
     const project=state.projects.find(p=>p.id===route.project);
     ui.project=project?.id||null;
@@ -428,9 +438,9 @@ function flushSave(){
 function touch(p){if(p)p.updatedAt=new Date().toISOString();persist();}
 function saveUI(){
   const tiers=Object.fromEntries([...collapsedRoleTiers].map(([id,collapsed])=>[id,[...collapsed]]));
-  try{localStorage.setItem(UIKEY,JSON.stringify({layout:ui.layout,sort:ui.sort,actorExpanded:ui.actorExpanded,actorSubtab:ui.actorSubtab,actorStatSort:ui.actorStatSort,actorStatIncludeArchive:ui.actorStatIncludeArchive,taskPriority:ui.taskPriority,taskOrder:ui.taskOrder,myRoleOrder:ui.myRoleOrder,taskStatus:ui.taskStatus,taskLines:ui.taskLines,taskActor:ui.taskActor,taskProject:ui.taskProject,debtProject:ui.debtProject,actorRegistrationFilter:ui.actorRegistrationFilter,workloadIncludeArchive:ui.workloadIncludeArchive,collapsedRoleTiers:tiers,projectProgressEpisodes:Object.fromEntries(projectProgressEpisodes)}));}catch{}
+  try{localStorage.setItem(UIKEY,JSON.stringify({layout:ui.layout,sort:ui.sort,actorExpanded:ui.actorExpanded,actorSubtab:ui.actorSubtab,actorStatSort:ui.actorStatSort,actorStatIncludeArchive:ui.actorStatIncludeArchive,taskPriority:ui.taskPriority,taskOrder:ui.taskOrder,myRoleOrder:ui.myRoleOrder,taskStatus:ui.taskStatus,taskLines:ui.taskLines,taskActor:ui.taskActor,taskProject:ui.taskProject,debtProject:ui.debtProject,actorRegistrationFilter:ui.actorRegistrationFilter,workloadIncludeArchive:ui.workloadIncludeArchive,actorFavorites:ui.actorFavorites,actorSort:ui.actorSort,collapsedRoleTiers:tiers,projectProgressEpisodes:Object.fromEntries(projectProgressEpisodes)}));}catch{}
 }
-function navigate(page){if(page==='recovery'&&native&&cloud.connected)api('cloud/recovery/requests',{}).then(data=>{recoveryRequests=data.requests||[];render();}).catch(err=>toast(err.message,true));if(page!=='mytasks')selectedTasks.clear();ui.page=page;ui.project=null;ui.query='';ui.filter='all';render();window.scrollTo(0,0);if(['vacations','review','calendar'].includes(page)&&native&&cloud.connected)api('cloud/vacations/refresh',{}).then(next=>{cloud=next;render();}).catch(err=>toast(err.message,true));}
+function navigate(page){if(page==='workload'){page='actors';ui.actorSubtab='list';}if(page==='recovery'&&native&&cloud.connected)api('cloud/recovery/requests',{}).then(data=>{recoveryRequests=data.requests||[];render();}).catch(err=>toast(err.message,true));if(page!=='mytasks')selectedTasks.clear();ui.page=page;ui.project=null;ui.query='';ui.filter='all';render();window.scrollTo(0,0);if(['vacations','review','calendar'].includes(page)&&native&&cloud.connected)api('cloud/vacations/refresh',{}).then(next=>{cloud=next;render();}).catch(err=>toast(err.message,true));}
 function openProject(id,episode,tab='roles',actorKey='',characterKey=''){
   selectedTasks.clear();
   const p=getProject(id);if(!p)return;
@@ -476,7 +486,7 @@ function renderPage(c){
   if(ui.siteMode==='site')return siteManager.render(ui.sitePage);
   if(ui.page==='casting')return '<div id="casting-root"></div>';
   if(ui.page==='reserves'||ui.page==='software')return '<div id="studio-resources-root"></div>';
-  if(ui.page==='detail')return renderDetail();if(ui.page==='actors')return renderActors();if(ui.page==='workload')return renderWorkload();if(ui.page==='mytasks')return renderMyTasks();if(ui.page==='debts')return renderDebts();if(ui.page==='vacations')return renderVacations();
+  if(ui.page==='detail')return renderDetail();if(ui.page==='actors')return renderActors();if(ui.page==='mytasks')return renderMyTasks();if(ui.page==='debts')return renderDebts();if(ui.page==='vacations')return renderVacations();
   if(ui.page==='review')return renderVacationReview();if(ui.page==='recovery')return renderRecoveries();if(ui.page==='actorportal')return renderActorPortal();if(ui.page==='settings')return renderSettings();return renderProjects(c);
 }
 function heading(title,desc='',actions=''){return `<div class="page-head"><div><h1>${e(title)}</h1>${desc?`<span class="heading-meta">${e(desc)}</span>`:''}</div><div class="page-actions">${actions}</div></div>`;}
@@ -1126,72 +1136,23 @@ function tasksTable(rows,global=false,groups=null){
 }
 
 function actorAvatar(a,large=false){return `<button type="button" class="actor-avatar ${large?'actor-avatar-large':''}" data-action="actor-avatar" data-actor="${e(a.id)}" title="Изменить аватар" aria-label="Аватар ${e(a.name)}">${a.avatar?`<img src="${e(a.avatar)}" alt="" draggable="false">`:e(a.name.slice(0,2).toUpperCase())}</button>`;}
-function actorCard(a){return `<article class="actor-card actor-compact" data-voice="${e(a.voiceGroup||'')}" data-qv-context="actor" data-qv-actor="${e(a.id)}" draggable="true" data-drag-actor="${e(a.id)}"><span class="actor-drag-handle" title="Перетащить актёра" aria-hidden="true">${icon('grip')}</span>${actorAvatar(a)}<div class="actor-identity"><button class="actor-name" data-action="actor-details" data-actor="${e(a.id)}" title="${e(a.name)}">${e(a.name)}</button>${a.telegram?`<div class="actor-telegram" title="@${e(a.telegram)}">@${e(a.telegram)}</div>`:''}${vacationTag(a.id)}</div><div class="actor-row-actions"><button class="icon-btn" data-action="actor-details" data-actor="${e(a.id)}" title="Демки: ${a.demos.length}" aria-label="Демки ${e(a.name)}">${icon('play')}</button><button class="icon-btn" data-action="actor-roles" data-actor="${e(a.id)}" title="Роли: ${actorAssignments(state,a.id).length}" aria-label="Роли ${e(a.name)}">${icon('mic')}</button><button class="icon-btn" data-action="edit-actor" data-actor="${e(a.id)}" title="Изменить актёра" aria-label="Изменить ${e(a.name)}">${icon('edit')}</button></div></article>`;}
-// Team-wide workload board. Every card is a read-only view of existing role assignments.
-function renderWorkload(){
-  const all=actorWorkloadRows(state,{includeArchived:ui.workloadIncludeArchive});
-  const rows=actorWorkloadRows(state,{includeArchived:ui.workloadIncludeArchive,query:ui.query,actorQuery:ui.workloadQuery});
-  const groups=actorWorkloadGroups(rows);
-  const pending=all.reduce((sum,item)=>sum+item.pending,0);
-  const knownLines=all.reduce((sum,item)=>sum+item.pendingLines,0);
-  const view=(item)=>{
-    const a=item.actor;
-    const initial=e((a.name||'?').trim().slice(0,2).toUpperCase());
-    const avatar=a.avatar?'<img src="'+e(a.avatar)+'" alt="" loading="lazy">':initial;
-    const linesLabel=item.pendingUnknown?'известно '+item.pendingLines+' репл. · '+item.pendingUnknown+' без числа':item.pendingLines+' репл.';
-    return '<article class="workload-actor-card" data-tier="'+item.tier+'" data-qv-context="actor" data-qv-actor="'+e(a.id)+'">'+
-      '<div class="workload-actor-top"><button type="button" class="workload-actor-identity" data-qv-open="actor" data-qv-actor="'+e(a.id)+'" title="Открыть карточку актёра '+e(a.name)+'">'+
-      '<span class="workload-actor-avatar">'+avatar+'</span><span class="workload-actor-name"><strong>'+e(a.name)+'</strong>'+
-      (a.telegram?'<small>@'+e(a.telegram)+'</small>':'<small>Без Telegram</small>')+'</span></button>'+
-      '<span class="workload-actor-score" title="Условный индекс: максимум из количества ролей на запись и реплик / 50">'+item.score+'</span></div>'+
-      (vacationTag(a.id)?'<div class="workload-vacation">'+vacationTag(a.id)+'</div>':'')+
-      '<div class="workload-actor-metrics">'+
-      '<span><strong>'+item.pending+'</strong><small>На запись</small></span>'+
-      '<span><strong>'+item.inReview+'</strong><small>На проверке</small></span>'+
-      '<span><strong>'+item.total+'</strong><small>Всего ролей</small></span></div>'+
-      '<div class="workload-actor-foot"><span>'+e(linesLabel)+'</span><span>'+item.projectsCount+' '+(item.projectsCount===1?'проект':'проектов')+'</span></div>'+
-      '<button type="button" class="workload-actor-open" data-qv-open="actor" data-qv-actor="'+e(a.id)+'">Посмотреть роли '+icon('arrow')+'</button>'+
-      '</article>';
-  };
-  const section=(key,title,explanation)=>{
-    const items=groups[key];
-    return '<section class="workload-section" data-tier="'+key+'"><div class="workload-section-heading"><div><h2>'+title+'</h2><p>'+explanation+'</p></div><span class="workload-section-count">'+items.length+'</span></div>'+
-      (items.length?'<div class="workload-grid">'+items.map(view).join('')+'</div>':'<p class="workload-section-empty">Пока нет актёров в этой группе.</p>')+'</section>';
-  };
-  let html=heading('Нагрузка','Все назначения по актёрам — без ручного подсчёта.');
-  html+='<div class="workload-dashboard-stats"><div><small>Актёров</small><strong>'+all.length+'</strong></div>'+
-    '<div><small>Ролей на запись</small><strong>'+pending+'</strong></div>'+
-    '<div><small>Известных реплик на запись</small><strong>'+knownLines+'</strong></div></div>';
-  html+='<div class="workload-tools"><div class="workload-toolbar-left"><div class="workload-search-wrap">'+icon('search')+
-    '<input type="search" id="workload-search" value="'+e(ui.workloadQuery||'')+'" autocomplete="off" spellcheck="false" placeholder="Имя актёра или @Telegram" aria-label="Поиск актёра по имени или Telegram">'+
-    (ui.workloadQuery?'<button type="button" class="workload-search-clear" data-action="workload-search-clear" title="Очистить поиск" aria-label="Очистить поиск">'+icon('close')+'</button>':'')+'</div>'+
-    (ui.workloadQuery?'<span class="workload-search-count">Найдено: '+rows.length+' из '+all.length+'</span>':'')+
-    '<label class="workload-scope-toggle"><input type="checkbox" id="workload-include-archive" '+(ui.workloadIncludeArchive?'checked':'')+'> Учитывать архивные проекты</label></div>'+
-    '<p>В расчёт нагрузки входят роли «Жду запись», «В записи», «На перезапись» и «Дописать». Ожидающие проверки и принятые роли показаны отдельно.</p></div>';
-  if(!rows.length)return html+'<div class="workload-section-empty">По запросу актёры не найдены.</div>';
-  html+=section('high','Высокая нагрузка','6 и более условных единиц нагрузки. Сюда стоит заглянуть перед новым назначением.');
-  html+=section('medium','Средняя нагрузка','От 3 до 5 условных единиц. Можно распределять новые роли с учётом сроков.');
-  html+=section('low','Низкая нагрузка','0–2 условные единицы. В первую очередь стоит проверить этих актёров для новых ролей.');
-  return html+'<p class="workload-explainer">Для ориентировочной оценки одна роль = 1 единица, каждые 50 известных реплик = 1 единица. Используется большее из двух значений, чтобы одна большая роль не выглядела маленькой нагрузкой. Это подсказка, а не автоматическое решение о кастинге. Данные обновляются вместе с ролями Studio.</p>';
-}
 function renderActors(){
-  if(ui.actorSubtab==='stats')return renderActorStatistics(state,cloud,ui,{e,icon,options,heading,vacationTag});
-  const q=ui.query.trim().toLocaleLowerCase('ru');
-  const actors=(state.actors||[]).filter(a=>!a.retiredAt&&`${a.name} ${a.telegram} ${a.notes}`.toLocaleLowerCase('ru').includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  const voices=[['male','Мужские актёры'],['female','Женские актёры'],['','Не указано']];
-  const opened=(key,count)=>q&&count>0||ui.actorExpanded.includes(key)?' open':'';
-  let html=heading('Актёры','',`<button class="btn primary" data-action="new-actor">${icon('plus')}Добавить актёра</button>`)+actorSubtabs(ui,icon);
-  if(q&&!actors.length)return html+empty('Ничего не найдено','clear-search','Сбросить поиск');
-  return html+CAST_GROUPS.map(([cast,label])=>{
-    const members=actors.filter(a=>(a.castGroup||'')===cast);if(!members.length&&!cast)return '';
-    const castKey='cast:'+(cast||'unspecified');
-    const sections=voices.map(([key,voice])=>{
-      const group=members.filter(a=>(a.voiceGroup||'')===key);if(!group.length&&!key)return '';
-      const voiceKey='voice:'+(cast||'unspecified')+':'+(key||'unspecified');
-      return `<details class="actor-voice-fold" data-voice="${key}" data-actor-drop="voice" data-drop-cast="${cast}" data-drop-voice="${key}" data-actor-fold="${voiceKey}"${opened(voiceKey,group.length)}><summary>${icon('chevron','accordion-chevron')}<span>${e(voice)}</span><span class="accordion-count">${group.length}</span></summary><div class="actor-voice-content">${group.length?`<div class="actors-grid">${group.map(actorCard).join('')}</div>`:'<p class="empty-caption cast-empty">Актёры не добавлены</p>'}<button class="btn ghost small group-add-actor" data-action="new-actor" data-cast="${cast}" data-voice="${key}">${icon('plus')}Добавить актёра</button></div></details>`;
-    }).join('');
-    return `<details class="actor-cast-fold" data-actor-drop="cast" data-drop-cast="${cast}" data-actor-fold="${castKey}"${opened(castKey,members.length)}><summary>${icon('chevron','accordion-chevron')}<span>${e(label)}</span><span class="accordion-count">${members.length}</span></summary><div class="actor-cast-content">${sections}</div></details>`;
-  }).join('');
+  const source=withRoleReviews(state,cloud.reviews||[]);
+  if(ui.actorSubtab==='stats')return renderActorStatistics(source,cloud,ui,{e,icon,options,heading,vacationTag});
+  const data=actorDirectoryData(source,cloud,ui);
+  if(ui.actorProject!=='all'&&!data.project)ui.actorProject='all';
+  if(!data.rows.some(row=>row.actor.id===ui.actorSelected))ui.actorSelected=data.rows[0]?.actor.id||'';
+  return renderActorDirectory(data,cloud,ui,{e,icon,options,heading,actorAvatar,episodeLabel,roleStageName});
+}
+function selectDirectoryActor(id,panel){
+  if(!state.actors.some(a=>a.id===id&&!a.retiredAt))return;
+  ui.actorSelected=id;if(panel)ui.actorPanel=panel;render();
+}
+function actorNotesForm(id){
+  const actor=state.actors.find(a=>a.id===id);if(!actor)return;
+  showModal('Заметки студии',actor.name,field('Заметки',area('notes',actor.notes).replace('<textarea','<textarea maxlength="4000"'),'',true),'Сохранить',data=>{
+    actor.notes=String(data.notes||'').slice(0,4000);persist();modal.close();render();toast('Заметки сохранены');
+  });
 }
 function expandActorGroup(a){
   for(const key of ['cast:'+(a.castGroup||'unspecified'),'voice:'+(a.castGroup||'unspecified')+':'+(a.voiceGroup||'unspecified')])if(!ui.actorExpanded.includes(key))ui.actorExpanded.push(key);
@@ -1530,8 +1491,8 @@ function renderStudioFiles(){
   const scroll=modal.querySelector('.recording-list')?.scrollTop||0;
   const context=recordingContext,items=(cloud.files||[]).filter(f=>!context||(context.fileIds
     ? f.actorId===context.actorId&&context.fileIds.includes(f.fileId)
-    : recordingForRole(f,context.roleId,context.actorId)));
-  showModal(context?'Записи роли':'Записи актёров',context?context.title:'Файлы, загруженные через Fundi Voice Actor',`${storageMeter(cloud.usedBytes,cloud.quotaBytes)}${cloud.fileError?`<p class="file-error">${e(cloud.fileError)}</p>`:''}<div class="file-toolbar"><button type="button" class="btn ghost small" data-action="studio-files-refresh">Обновить список</button><button type="button" class="text-button" data-action="studio-files-cleanup">Очистить просроченные</button></div><div class="recording-list">${items.map(f=>{
+    : context.roleId?recordingForRole(f,context.roleId,context.actorId):f.actorId===context.actorId));
+  showModal(context?(context.roleId?'Записи роли':'Записи актёра'):'Записи актёров',context?context.title:'Файлы, загруженные через Fundi Voice Actor',`${storageMeter(cloud.usedBytes,cloud.quotaBytes)}${cloud.fileError?`<p class="file-error">${e(cloud.fileError)}</p>`:''}<div class="file-toolbar"><button type="button" class="btn ghost small" data-action="studio-files-refresh">Обновить список</button><button type="button" class="text-button" data-action="studio-files-cleanup">Очистить просроченные</button></div><div class="recording-list">${items.map(f=>{
     const found=recordingRole(f,context?.roleId),actor=state.actors.find(a=>a.id===f.actorId)?.name||(cloud.actors||[]).find(a=>a.actorId===f.actorId)?.username||'Актёр';
     const linked=f.roles||[];
     const shared=linked.length>1;
@@ -2625,6 +2586,19 @@ async function action(a,d,el){
       break;
     }
     case 'delete-role':{const r=ep.roles.find(r=>r.id===d.item);confirmAction('Удалить роль?',`<strong>${e(r.character)}</strong> будет убран из состава этой серии.`,'Удалить роль',()=>{ep.roles=ep.roles.filter(x=>x.id!==d.item);touch(p);});break;}
+    case 'actor-select':selectDirectoryActor(d.actor);break;
+    case 'actor-panel-projects':selectDirectoryActor(d.actor,'projects');break;
+    case 'actor-panel-tab':if(ACTOR_PANEL_TABS.some(([key])=>key===d.value)){ui.actorPanel=d.value;render();}break;
+    case 'actor-cast-tab':if(['all','main','support','favorites'].includes(d.value)){ui.actorCast=d.value;render();}break;
+    case 'actor-favorite':if(state.actors.some(a=>a.id===d.actor&&!a.retiredAt)){ui.actorFavorites=ui.actorFavorites.includes(d.actor)?ui.actorFavorites.filter(id=>id!==d.actor):[...ui.actorFavorites,d.actor];saveUI();render();}break;
+    case 'actor-filters-reset':Object.assign(ui,{actorCast:'all',actorGender:'all',actorStatus:'all',actorLoad:'all',actorProject:'all',workloadQuery:'',query:''});render();break;
+    case 'actor-notes':actorNotesForm(d.actor);break;
+    case 'actor-recordings':{
+      const actor=state.actors.find(a=>a.id===d.actor);if(!actor)break;
+      if(native&&cloud.connected)await showStudioFiles({actorId:actor.id,title:'Записи · '+actor.name});
+      else actorDetails(actor.id,'roles');
+      break;
+    }
     case 'actor-subtab':ui.actorSubtab=d.value==='stats'?'stats':'list';saveUI();render();break;
     case 'layout-grid':ui.layout='grid';saveUI();render();break;
     case 'layout-table':ui.layout='table';saveUI();render();break;
@@ -2782,6 +2756,19 @@ document.addEventListener('scroll',event=>{
   });
 },true);
 window.addEventListener('resize',()=>positionActorPickerMenu(document.querySelector('.actor-picker-menu:not([hidden])')?.closest('.actor-picker')));
+document.addEventListener('click',event=>{
+  const row=event.target.closest?.('[data-actor-row]');
+  if(row&&!event.target.closest('button,a,input,select,textarea,[role="button"]'))selectDirectoryActor(row.dataset.actorRow);
+});
+document.addEventListener('keydown',event=>{
+  const tab=event.target.closest?.('.ad-tabs [role="tab"],.ad-panel-tabs [role="tab"]');
+  if(!tab||!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+  event.preventDefault();
+  const tabs=[...tab.parentElement.querySelectorAll('[role="tab"]')],index=tabs.indexOf(tab);
+  const next=tabs[event.key==='Home'?0:event.key==='End'?tabs.length-1:(index+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length];
+  const {action,value}=next.dataset;next.click();
+  document.querySelector(`[data-action="${CSS.escape(action)}"][data-value="${CSS.escape(value)}"]`)?.focus();
+});
 document.addEventListener('pointerdown',event=>{const opened=document.querySelector('.episode-unassigned-dropdown[open]');if(opened&&!opened.contains(event.target))opened.open=false;});
 document.addEventListener('pointerdown',event=>{const el=event.target.closest('button,.btn');if(!el||state?.settings.motion===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const rect=el.getBoundingClientRect(),ripple=document.createElement('span');ripple.className='click-ripple';ripple.style.left=(event.clientX-rect.left)+'px';ripple.style.top=(event.clientY-rect.top)+'px';el.append(ripple);setTimeout(()=>ripple.remove(),550);});
 document.addEventListener('input',event=>{
@@ -2846,6 +2833,8 @@ document.addEventListener('change',event=>{const el=event.target;
   if(el.id==='episode-select'){ui.episode=el.value;ui.roleFilter='all';ui.roleActor='all';ui.roleCharacter='all';ui.roleAssignment='all';render();}
   if(el.id==='cast-scope'){const p=getProject(el.dataset.id);modal.querySelector('#cast-draft').value=castFromCurrentStatus(p.id,el.value);}
   if(el.classList.contains('episode-stage')){const p=getProject(el.dataset.id),ep=getEpisode(p,el.dataset.ep);ep.stage=el.value;touch(p);}
+  const directoryFilters={'actor-gender':'actorGender','actor-status':'actorStatus','actor-load':'actorLoad','actor-project':'actorProject','actor-sort':'actorSort'};
+  if(directoryFilters[el.id]){ui[directoryFilters[el.id]]=el.value;saveUI();render();return;}
   if(el.id==='actor-stat-sort'){ui.actorStatSort=['speed','onTime','overdue','accepted','name'].includes(el.value)?el.value:'speed';saveUI();render();return;}
    if(el.id==='actor-stat-include-archive'){ui.actorStatIncludeArchive=el.checked;saveUI();render();return;}
    if(el.id==='actor-registration-filter'){ui.actorRegistrationFilter=['all','yes','no'].includes(el.value)?el.value:'all';saveUI();render();}

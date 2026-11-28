@@ -13,8 +13,7 @@ const expected=[
   ['task actor filter',"a.name+vacationOptionSuffix(a.id)"],
   ['task assignment actor options',"${e(vacationOptionSuffix(actor.id))}</option>"],
   ['episode role filter',"vacationOptionSuffix(a.key.startsWith('id:')?a.key.slice(3):'')"],
-  ['actor roster cards',"function actorCard(a)"],
-  ['actor roster badge',"${vacationTag(a.id)}</div>"],
+  ['actor roster table',"renderActorDirectory(data,cloud,ui"],
   ['actor portal cards',"function renderActorPortal()"],
   ['actor portal badge',"${vacationTag(a.id)}${a.telegram?"],
   ['role table',"function rolesTable(rows,global=false)"],
@@ -26,6 +25,8 @@ const expected=[
   ['role picker upcoming vacation',"'◷ Отпуск запланирован'"],
 ];
 for(const [name,needle] of expected) assert.ok(app.includes(needle),'Missing vacation visibility in '+name);
+const directory=readFileSync('package/web/actor-directory-view.js','utf8');
+assert.ok(directory.includes('status(row)')&&directory.includes('status(selected)'),'Availability appears in both roster rows and profile');
 assert.ok(app.includes('if(renderPage&&changed'), 'Cloud changes should trigger re-render');
 assert.ok(app.includes('||vacationsChanged||'), 'Vacation changes must refresh all pages including tasks');
 assert.ok(cloud.includes('RefreshVacations(true);'), 'Owner edits refresh vacation data immediately');
