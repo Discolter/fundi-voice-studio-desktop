@@ -164,24 +164,39 @@
 
   & .project-card.compact-project {
     --project-tint: var(--project-cover-tint, var(--accent, var(--brand1)));
+    --project-card-reflection: color-mix(in srgb, var(--project-sheen) 76%, var(--project-tint));
     --muted: var(--project-toolbar-ink);
     /* Both ends carry the cover hue. Neutral bases change the brightness without shifting it. */
     --project-card-top: color-mix(in srgb, var(--project-tint) var(--project-card-tint-strength), var(--project-card-top-base));
     --project-card-bottom: color-mix(in srgb, var(--project-tint) var(--project-card-tint-strength), var(--project-card-bottom-base));
+    position: relative;
     display: flex;
     flex-direction: column;
     min-height: 203px;
     padding: 17px 19px 13px;
     border: 1px solid color-mix(in srgb, var(--project-sheen) 10%, var(--project-card-top));
-    border-top-color: color-mix(in srgb, var(--project-sheen) 18%, var(--project-card-top));
     border-bottom-color: color-mix(in srgb, black 24%, var(--project-card-bottom));
     border-radius: 17px;
-    background: linear-gradient(157deg, var(--project-card-top), var(--project-card-bottom));
+    background:
+      radial-gradient(ellipse 77% 66px at 4% 0%,
+        color-mix(in srgb, var(--project-card-reflection) 26%, transparent),
+        color-mix(in srgb, var(--project-card-reflection) 8%, transparent) 48%,
+        transparent),
+      linear-gradient(157deg, var(--project-card-top), var(--project-card-bottom));
     box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--project-sheen) 14%, transparent),
       inset 0 -2px 0 color-mix(in srgb, black 32%, transparent),
       0 3px 5px color-mix(in srgb, var(--project-shadow) 32%, transparent),
       0 12px 20px -7px color-mix(in srgb, var(--project-shadow) 60%, transparent);
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--project-card-reflection) 64%, transparent);
+      mask-image: linear-gradient(90deg, #000, #000b 29%, #0003 65%, transparent 92%);
+      pointer-events: none;
+    }
   }
 
   @supports (color: oklch(from red 0.48 min(calc(c * 1.2), 0.13) h)) {
