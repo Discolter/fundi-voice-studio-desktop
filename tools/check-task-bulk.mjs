@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 import {seedState,newProject} from '../package/web/core.js';
 import {bulkTaskKey,retainVisibleTasks,deleteBulkTasks} from '../package/web/task-bulk.js';
 import {buildTaskSnapshot,mergeTaskSnapshots} from '../package/web/task-cloud-sync.js';
@@ -37,8 +38,51 @@ const host=readFileSync(new URL('../package/LocalServer.cs',import.meta.url),'ut
 for(const term of ['task-bulk-checkbox','bulk-task-select-all','delete-selected-tasks','clear-task-selection',
   'retainVisibleTasks(selectedTasks,tasks)','deleteBulkTasks(state,keys)',"case 'delete-selected-tasks'"])
   assert.ok(app.includes(term),'Bulk task UI missing '+term);
-assert.ok(app.includes("selectedTasks.size?'':'disabled'"),'Delete control must be disabled when no rows are selected');
+for(const view of ['function episodeTasks(', 'function renderMyTasks(']){
+  const source=app.slice(app.indexOf(view),app.indexOf('\nfunction ',app.indexOf(view)+1));
+  assert.ok(source.includes('taskBulkBar(tasks,'),'Both task views must render the shared bulk toolbar');
+}
+
+const makeCheckbox=(id,inert=false)=>{
+  const row={classList:{toggle(_class,selected){row.selected=selected;}}};
+  return {dataset:{id:'project',ep:'episode',item:id},checked:false,
+    closest(selector){return selector==='tr'?row:inert?{}:null;}};
+};
+const boxes=[makeCheckbox('first'),makeCheckbox('group-first',true),makeCheckbox('group-second',true),
+  makeCheckbox('middle'),makeCheckbox('last')];
+const group={...makeCheckbox('group'),dataset:{taskSelectionGroup:'group-panel'}};
+const count={},selectAll={},clear={},label={};
+const remove={querySelector:()=>label};
+const controls={
+  '#bulk-task-select-all':selectAll,'.my-task-bulk-count strong':count,
+  '[data-action="clear-task-selection"]':clear,'[data-action="delete-selected-tasks"]':remove
+};
+const selection=runInNewContext(
+  app.slice(app.indexOf('function clearTaskSelection('),app.indexOf('function taskBulkBar('))+
+  '\n({clearTaskSelection,selectTaskRow,setTaskSelection,taskGroupCheckboxes,updateTaskSelection})',
+  {selectedTasks:new Set(),taskSelectionAnchor:'',bulkTaskKey,
+    app:{querySelector:()=>({querySelector:selector=>controls[selector]}),
+      querySelectorAll:selector=>selector==='.task-bulk-checkbox'?boxes:[group]},
+    document:{getElementById:()=>({querySelectorAll:()=>boxes.slice(1,3)})}}
+);
+selection.updateTaskSelection();
+assert.equal(remove.disabled,true);
+selection.selectTaskRow(boxes[0],true,false);
+selection.selectTaskRow(boxes[4],true,true);
+assert.deepEqual(boxes.map(box=>box.checked),[true,false,false,true,true],'Range goes through expanded rows only');
+assert.equal(selectAll.indeterminate,true);
+assert.equal(count.textContent,'3');
+selection.setTaskSelection([boxes[1]],true);
+assert.equal(group.indeterminate,true);
+selection.setTaskSelection(selection.taskGroupCheckboxes(group),true);
+assert.equal(group.checked,true);
+assert.equal(selectAll.checked,true);
+assert.equal(remove.disabled,false);
+selection.clearTaskSelection();
+selection.updateTaskSelection();
+assert.ok(boxes.every(box=>!box.checked));
+assert.equal(remove.disabled,true);
 assert.ok(css.includes('.my-task-bulk-bar'));
 assert.ok(css.includes('.task-bulk-selected'));
 assert.ok(host.includes('"/task-bulk.js"'),'Desktop server must serve imported JS module');
-console.log('PASS: bulk cleanup across episodes, visible-only selection, confirmation wiring and Cloud propagation');
+console.log('PASS: batch selection in both task views, collapsed groups, visible ranges, history and Cloud propagation');

@@ -59,6 +59,7 @@ let lastDeliverySnapshot=new Map();
 let cloud={connected:false,server:'',pending:false,busy:false,error:'',lastSync:'',actors:[]},cloudWizard=null;
 let refreshing=false,manualRefreshAt=0;
 const selectedTasks=new Set(); // Ephemeral UI selection: never stored in the workspace.
+let taskSelectionAnchor='';
 const expandedTaskGroups=new Set(); // Presentation only; never synced to Cloud.
 const expandedTaskProjects=new Set();
 const expandedProjectRoles=new Set(); // Independent, ephemeral project-card disclosure.
@@ -213,7 +214,7 @@ const studioNavigation=createStudioNavigation({
     if(ui.siteMode==='cabinet')actorCabinet.restoreNavigation(route.cabinet);
     if(ui.siteMode==='site')siteManager.start();
     ui.query='';ui.roleFilter='all';ui.roleActor='all';ui.roleCharacter='all';ui.roleAssignment='all';
-    selectedTasks.clear();
+    clearTaskSelection();
     render();window.scrollTo(0,0);
   }
 });
@@ -440,9 +441,9 @@ function saveUI(){
   const tiers=Object.fromEntries([...collapsedRoleTiers].map(([id,collapsed])=>[id,[...collapsed]]));
   try{localStorage.setItem(UIKEY,JSON.stringify({layout:ui.layout,sort:ui.sort,actorExpanded:ui.actorExpanded,actorSubtab:ui.actorSubtab,actorStatSort:ui.actorStatSort,actorStatIncludeArchive:ui.actorStatIncludeArchive,taskPriority:ui.taskPriority,taskOrder:ui.taskOrder,myRoleOrder:ui.myRoleOrder,taskStatus:ui.taskStatus,taskLines:ui.taskLines,taskActor:ui.taskActor,taskProject:ui.taskProject,debtProject:ui.debtProject,actorRegistrationFilter:ui.actorRegistrationFilter,workloadIncludeArchive:ui.workloadIncludeArchive,actorFavorites:ui.actorFavorites,actorSort:ui.actorSort,collapsedRoleTiers:tiers,projectProgressEpisodes:Object.fromEntries(projectProgressEpisodes)}));}catch{}
 }
-function navigate(page){if(page==='workload'){page='actors';ui.actorSubtab='list';}if(page==='recovery'&&native&&cloud.connected)api('cloud/recovery/requests',{}).then(data=>{recoveryRequests=data.requests||[];render();}).catch(err=>toast(err.message,true));if(page!=='mytasks')selectedTasks.clear();ui.page=page;ui.project=null;ui.query='';ui.filter='all';render();window.scrollTo(0,0);if(['vacations','review','calendar'].includes(page)&&native&&cloud.connected)api('cloud/vacations/refresh',{}).then(next=>{cloud=next;render();}).catch(err=>toast(err.message,true));}
+function navigate(page){if(page==='workload'){page='actors';ui.actorSubtab='list';}if(page==='recovery'&&native&&cloud.connected)api('cloud/recovery/requests',{}).then(data=>{recoveryRequests=data.requests||[];render();}).catch(err=>toast(err.message,true));ui.page=page;ui.project=null;ui.query='';ui.filter='all';render();window.scrollTo(0,0);if(['vacations','review','calendar'].includes(page)&&native&&cloud.connected)api('cloud/vacations/refresh',{}).then(next=>{cloud=next;render();}).catch(err=>toast(err.message,true));}
 function openProject(id,episode,tab='roles',actorKey='',characterKey=''){
-  selectedTasks.clear();
+  clearTaskSelection();
   const p=getProject(id);if(!p)return;
   ui.page='detail';ui.project=id;ui.episode=episode||currentEpisode(p).id;ui.tab=tab;
   ui.roleFilter='all';ui.roleCharacter='all';ui.roleAssignment='all';ui.roleOrder='original';ui.query='';
@@ -461,14 +462,15 @@ function openProject(id,episode,tab='roles',actorKey='',characterKey=''){
 function render(){
   const focused=document.activeElement?.id==='search-input',caret=focused?document.activeElement.selectionStart:0;
   document.body.dataset.theme=state.settings.theme||'aurora';document.body.dataset.motion=state.settings.motion===false?'off':'on';
-  const screen=[ui.siteMode,ui.page,ui.project,ui.episode,ui.tab].join('/'),enter=screen!==lastScreen;lastScreen=screen;
+  const screen=[ui.siteMode,ui.page,ui.project,ui.episode,ui.tab].join('/'),enter=screen!==lastScreen;
+  if(enter)clearTaskSelection();
+  lastScreen=screen;
   const c=counts(),activePage=ui.siteMode==='cabinet'?'cabinet-home':ui.siteMode==='site'?'site-'+ui.sitePage:(ui.page==='detail'||ui.page==='archive'||ui.page==='hidden'?'projects':ui.page);
   const sidebarNav=ui.siteMode==='cabinet'?[['cabinet-home','grid','Главная']]:ui.siteMode==='site'?[['site-releases','grid','Релизы'],['site-news','file','Новости'],['site-notifications','bell','Уведомления'],['site-ratings','star','Оценки'],['site-users','users','Пользователи']]:navs;
   const section=ui.siteMode==='cabinet'?'Роли актёров':ui.siteMode==='site'?({releases:'Релизы',news:'Новости',notifications:'Уведомления',ratings:'Оценки',users:'Пользователи'}[ui.sitePage]||'Сайт'):([...navs,...studioResourceNavs].find(n=>n[0]===activePage)?.[2]||(ui.page==='vacations'?'Отпуска':ui.page==='review'?'Пересмотр':ui.page==='recovery'?'Сброс пароля':'Настройки'));
   const renderNavLink=([id,ic,label])=>`<button class="nav-item ${activePage===id?'active':''}" data-${ui.siteMode==='site'?'site-nav':ui.siteMode==='cabinet'?'cabinet':'nav'}="${ui.siteMode==='site'?id.slice(5):ui.siteMode==='cabinet'?'home':id}" title="${label}">${icon(ic)}<span>${label}</span>${['projects','actors','mytasks','debts'].includes(id)?`<span class="nav-count" aria-label="${id==='actors'?'Всего актёров':id==='mytasks'?'Моих ролей':id==='debts'?'Невыполненных записей':'Активных проектов'}: ${c[id]}">${c[id]}</span>`:''}</button>`;
   app.innerHTML=`<div class="shell"><aside class="sidebar"><a class="brand" href="#" data-nav="projects" aria-label="Fundi Voice"><span class="brand-mark"><img src="brand-mark.png" alt=""></span><div class="brand-title">Fundi Voice<span class="lime">.</span></div></a><nav>${sidebarNav.map(renderNavLink).join('')}${ui.siteMode==='studio'&&native&&cloud.connected?`<button class="nav-item" data-action="studio-files" aria-haspopup="dialog">${icon('file')}<span>Мои файлы</span><span class="nav-count nav-file-count" data-file-unread-count ${cloud.unreadFiles?'':'hidden'}>${cloud.unreadFiles>99?'99+':cloud.unreadFiles||''}</span></button>`:''}${ui.siteMode==='studio'?`<button class="nav-item vacation-review-nav ${ui.page==='review'?'active':''} ${c.review?'has-items':''}" data-nav="review" title="Пересмотр назначений из-за отпусков">${icon('review')}<span>Пересмотр</span>${c.review?`<span class="nav-count" aria-label="Ролей на пересмотр: ${c.review}">${c.review>99?'99+':c.review}</span>`:''}</button>`:''}${ui.siteMode==='studio'?studioResourceNavs.map(renderNavLink).join(''):''}</nav><div class="sidebar-bottom">${ui.siteMode==='cabinet'?`<div class="nav-item" style="cursor:default;opacity:.7">${icon('eye')}<span>Режим просмотра</span></div>`:ui.siteMode==='site'?`<a class="nav-item" href="https://fundivoice-viewer-test.pages.dev/" target="_blank" rel="noopener noreferrer">${icon('external')}<span>Открыть сайт</span></a>`:`<button class="nav-item" data-action="help">${icon('help')}<span>Как пользоваться</span></button><button class="nav-item ${ui.page==='settings'?'active':''}" data-nav="settings">${icon('settings')}<span>Настройки</span></button><button class="nav-item studio-recovery-nav ${ui.page==='recovery'?'active':''}" data-nav="recovery" title="Сброс пароля" aria-label="Сброс пароля">${icon('password')}<span>Сброс пароля</span></button><button class="nav-item studio-vacation-nav ${ui.page==='vacations'?'active':''}" data-nav="vacations" title="Отпуска">${icon('vacation')}<span>Отпуска</span>${cloud.vacationUnread?`<b class="nav-count">${cloud.vacationUnread>99?'99+':cloud.vacationUnread}</b>`:''}</button>` }<div class="profile"><div class="avatar">${e(state.settings.name.slice(0,1).toUpperCase())}</div><div class="profile-name">${e(state.settings.name)}</div></div></div></aside><main class="main"><header class="topbar"><div class="site-topbar-group"><span class="topbar-title">${e(section)}</span><div class="site-mode-switch" role="group" aria-label="Рабочий режим"><button type="button" data-site-mode="studio" class="${ui.siteMode==='studio'?'active':''}" aria-pressed="${ui.siteMode==='studio'}">Студия</button><button type="button" data-site-mode="site" class="${ui.siteMode==='site'?'active':''}" aria-pressed="${ui.siteMode==='site'}">Сайт</button><button type="button" data-site-mode="cabinet" class="${ui.siteMode==='cabinet'?'active':''}" aria-pressed="${ui.siteMode==='cabinet'}">Роли актёров</button></div></div><div class="topbar-right">${ui.siteMode==='site'?`<span class="sm-toolbar-label">Управление зрительским сайтом</span>`:ui.siteMode==='cabinet'?`<span class="sm-toolbar-label">Проверка опубликованных назначений · только просмотр</span>`:`<button class="btn ghost studio-refresh-button" data-action="refresh-all" title="Проверить новые записи, уведомления и отпуска" aria-label="Обновить данные Studio" ${refreshing?'disabled':''}>${icon('refresh')}<span>${refreshing?'Обновляем…':'Обновить'}</span></button><button class="icon-btn notification-bell" data-action="studio-messages" title="Уведомления" aria-label="Уведомления">${icon('bell')}<b data-notification-count ${cloud.mailbox?.unread||cloud.mailbox?.failed?.length?'':'hidden'}>${cloud.mailbox?.unread||(cloud.mailbox?.failed?.length?'!':'')}</b></button><label class="search">${icon('search')}<span class="sr-only">Поиск</span><input id="search-input" placeholder="Поиск" value="${e(ui.query)}" autocomplete="off"><kbd>Ctrl K</kbd></label><div class="status-indicator" data-save-state="${saveStatusState()}"><span class="status-dot"></span><span id="save-status">${saveError?'Ошибка сохранения':saving?'Сохраняем…':'Сохранено'}</span></div><div class="cloud-sync-indicator" id="cloud-sync-indicator" data-cloud-state="${cloudStatusNow().code}" title="${e(cloudStatusNow().description)}" role="status" aria-live="polite"><span class="cloud-sync-dot"></span><span class="cloud-sync-text">${e(cloudStatusNow().label)}</span></div><button class="icon-btn" data-action="help" title="Как пользоваться" aria-label="Как пользоваться">${icon('help')}</button><button class="icon-btn mobile-settings" data-nav="settings" title="Настройки" aria-label="Настройки">${icon('settings')}</button>`}</div></header><div id="role-sync-alert">${roleSyncBannerHTML()}</div>${saveError?`<div class="save-warning">${e(saveError)} <button class="text-button" data-action="export">Скачать копию</button></div>`:''}<div class="content ${enter?'screen-enter':''}">${renderPage(c)}</div></main></div>`;
-  const selectAll=document.querySelector('#bulk-task-select-all');
-  if(selectAll)selectAll.indeterminate=selectedTasks.size>0&&!selectAll.checked;
+  updateTaskSelection();
   if(focused){const input=document.querySelector('#search-input');input.focus();input.setSelectionRange(caret,caret);}
   if(ui.siteMode==='studio'&&ui.page==='casting')casting.mount(document.querySelector('#casting-root'));
   if(ui.siteMode==='studio'){
@@ -666,6 +668,71 @@ function renderTaskProjects(projects){
   }).join('')}</div>`;
 }
 
+function clearTaskSelection(){
+  selectedTasks.clear();
+  taskSelectionAnchor='';
+}
+function taskSelectionKey(box){
+  const {id,ep,item}=box.dataset;
+  return bulkTaskKey(id,ep,item);
+}
+function taskGroupCheckboxes(box){
+  return document.getElementById(box.dataset.taskSelectionGroup)?.querySelectorAll('.task-bulk-checkbox')||[];
+}
+function setTaskCheckboxState(box,selected,total){
+  box.checked=total>0&&selected===total;
+  box.indeterminate=selected>0&&!box.checked;
+}
+function updateTaskSelection(){
+  const toolbar=app.querySelector('.my-task-bulk-bar');
+  if(!toolbar)return;
+  const boxes=app.querySelectorAll('.task-bulk-checkbox');
+  for(const box of boxes){
+    box.checked=selectedTasks.has(taskSelectionKey(box));
+    box.closest('tr').classList.toggle('task-bulk-selected',box.checked);
+  }
+  for(const box of app.querySelectorAll('.task-bulk-group-checkbox')){
+    const members=taskGroupCheckboxes(box);
+    setTaskCheckboxState(box,[...members].filter(member=>member.checked).length,members.length);
+    box.closest('tr').classList.toggle('task-bulk-selected',box.checked);
+  }
+  const count=selectedTasks.size;
+  setTaskCheckboxState(toolbar.querySelector('#bulk-task-select-all'),count,boxes.length);
+  toolbar.querySelector('.my-task-bulk-count strong').textContent=String(count);
+  toolbar.querySelector('[data-action="clear-task-selection"]').disabled=count===0;
+  const deleteButton=toolbar.querySelector('[data-action="delete-selected-tasks"]');
+  deleteButton.disabled=count===0;
+  deleteButton.querySelector('span').textContent='Удалить выбранные ('+count+')';
+}
+function setTaskSelection(boxes,checked){
+  for(const box of boxes){
+    const key=taskSelectionKey(box);
+    if(checked)selectedTasks.add(key);
+    else selectedTasks.delete(key);
+  }
+  updateTaskSelection();
+}
+function selectTaskRow(box,checked,extend){
+  let range=[box];
+  if(extend&&taskSelectionAnchor){
+    const visible=[...app.querySelectorAll('.task-bulk-checkbox')].filter(item=>!item.closest('[inert]'));
+    const start=visible.findIndex(item=>taskSelectionKey(item)===taskSelectionAnchor);
+    const end=visible.indexOf(box);
+    if(start>=0&&end>=0)range=visible.slice(Math.min(start,end),Math.max(start,end)+1);
+  }
+  taskSelectionAnchor=taskSelectionKey(box);
+  setTaskSelection(range,checked);
+}
+function taskBulkBar(tasks,label){
+  retainVisibleTasks(selectedTasks,tasks);
+  if(!tasks.length)return '';
+  return `<div class="my-task-bulk-bar">
+    <label class="my-task-select-all"><input type="checkbox" id="bulk-task-select-all"> ${e(label)}</label>
+    <span class="my-task-bulk-count" role="status">Выбрано: <strong>0</strong></span>
+    <button type="button" class="btn ghost small" data-action="clear-task-selection" disabled>Снять выбор</button>
+    <button type="button" class="btn danger small" data-action="delete-selected-tasks" disabled>${icon('trash')}<span>Удалить выбранные (0)</span></button>
+  </div>`;
+}
 function renderMyTasks(){
   const reviewedState=withRoleReviews(state,cloud.reviews||[]);
   const roles=myRoleRows(reviewedState,{query:ui.query});
@@ -682,7 +749,6 @@ function renderMyTasks(){
     order:ui.taskOrder,status:ui.taskStatus,actorId:ui.taskActor,projectId:ui.taskProject}),{order:ui.taskOrder,lines:ui.taskLines});
   const projectGroups=groupTaskProjects(taskGroups,reviewedState.projects);
   const tasks=taskGroups.flatMap(g=>g.rows);
-  retainVisibleTasks(selectedTasks,tasks);
   const activeTasks=allTasks.filter(({t})=>!t.done).length;
   const filtered=ui.taskPriority!=='all'||ui.taskStatus!=='all'||ui.taskLines!=='all'||ui.taskActor!=='all'||ui.taskProject!=='all';
   const handle=state.settings.myTelegram||'';
@@ -707,7 +773,7 @@ function renderMyTasks(){
       ${filterControl('task-project-filter','Проект',projects,ui.taskProject)}
       ${filterControl('task-actor-filter','Актёр',actors,ui.taskActor)}
     </div><div class="my-task-filter-footer"><span class="small muted">Проектов ${projectGroups.length} · Показано ${tasks.length} из ${allTasks.length} поручений${ui.taskOrder==='linesAsc'||ui.taskOrder==='linesDesc'?' · По сумме реплик · Неполные данные в конце':''}</span>${filtered||ui.taskOrder!=='priority'?`<button class="btn ghost small" data-action="reset-task-filters">${icon('refresh')}Сбросить фильтры</button>`:''}</div>
-    ${tasks.length?`<div class="my-task-bulk-bar" aria-live="polite"><label class="my-task-select-all"><input type="checkbox" id="bulk-task-select-all" ${selectedTasks.size===tasks.length?'checked':''} aria-label="Выбрать все показанные задачи"> Выбрать все показанные</label><span class="my-task-bulk-count">Выбрано: <strong>${selectedTasks.size}</strong></span><button type="button" class="btn ghost small" data-action="clear-task-selection" ${selectedTasks.size?'':'disabled'}>Снять выбор</button><button type="button" class="btn danger small" data-action="delete-selected-tasks" ${selectedTasks.size?'':'disabled'}>${icon('trash')}Удалить выбранные (${selectedTasks.size})</button></div>`:''}</div>`;
+    ${taskBulkBar(tasks,'Выбрать все по фильтрам')}</div>`;
   html+='<div class="my-priority-table">'+(renderTaskProjects(projectGroups)||`<div class="my-empty my-empty-small">${icon('check')}<strong>${ui.query||filtered?'Задачи не найдены':'Личных поручений пока нет'}</strong><p>${ui.query||filtered?'Попробуй изменить параметры фильтров или сбросить их.':'Здесь автоматически показываются все задачи из проектов, включая прежние и архивные.'}</p></div>`)+ '</div>';
   return html;
 }
@@ -1023,7 +1089,11 @@ function castRoleRow({p,ep,r},global){
   </tr>`;
 }
 
-function episodeTasks(p,ep){return `<div class="panel-head"><h2>Задачи</h2><button class="btn primary small" data-action="new-task" data-id="${e(p.id)}" data-ep="${e(ep.id)}">${icon('plus')}Добавить</button></div>${tasksTable(ep.tasks.filter(t=>state.settings.mode!=='actor'||t.mine).map(t=>({p,ep,t})))||empty('Нет задач','new-task','Добавить задачу',`data-id="${e(p.id)}" data-ep="${e(ep.id)}"`)}`;}
+function episodeTasks(p,ep){
+  const tasks=ep.tasks.filter(t=>state.settings.mode!=='actor'||t.mine).map(t=>({p,ep,t}));
+  const table=tasksTable(tasks)||empty('Нет задач','new-task','Добавить задачу',`data-id="${e(p.id)}" data-ep="${e(ep.id)}"`);
+  return `<div class="panel-head"><h2>Задачи</h2><button class="btn primary small" data-action="new-task" data-id="${e(p.id)}" data-ep="${e(ep.id)}">${icon('plus')}Добавить</button></div>${taskBulkBar(tasks,'Выбрать все в серии')}${table}`;
+}
 // Compact visual identity cells for task assignments; always derive from live project/role/actor data.
 function taskProjectVisual(p,ep,linked={}){
   const hasRole=!!linked.role;
@@ -1067,7 +1137,6 @@ function taskVoiceFolder(p,ep,role){
 
 function tasksTable(rows,global=false,groups=null){
   if(!rows.length)return '';
-  const bulk=global&&ui.page==='mytasks';
   const renderRow=({p,ep,t},group=false)=>{
     const cell=(content,className='')=>`<td${className?` class="${className}"`:''}>${group?
       `<div class="task-group-panel"><div class="task-group-clip"><div class="task-group-content">${content}</div></div></div>`:content}</td>`;
@@ -1076,7 +1145,6 @@ function tasksTable(rows,global=false,groups=null){
     const character=linked.role?.character||(linked.roleIds.length?'Роль удалена':'—');
     const workload=linked.role?(linked.lineCount===null?'Не указано':linked.lineCount+' репл.'):'—';
     const workloadClass=linked.lineCount===null?'task-workload-unknown':linked.lineCount<=50?'task-workload-low':linked.lineCount<=100?'task-workload-medium':'task-workload-high';
-    const checked=bulk&&selectedTasks.has(bulkTaskKey(p.id,ep.id,t.id));
     const keys=`data-id="${e(p.id)}" data-ep="${e(ep.id)}" data-item="${e(t.id)}"`;
     const priority=taskPriority(t.priority);
     const characterList=shared?`<div class="task-shared-roles">${linked.roles.map(role=>
@@ -1089,8 +1157,8 @@ function tasksTable(rows,global=false,groups=null){
       const control=statusRole?`<select class="row-select role-status task-linked-role-status status-${e(statusRole.status)}" ${keys} data-role-id="${e(role.id)}" aria-label="Статус обработки роли ${e(statusRole.character)} · ${e(linked.actorName)}" title="Меняет статус роли в серии">${options(ROLE_STAGES,statusRole.status)}</select>`:unlinkedStatus;
       return shared?`<div class="task-shared-stage"><small>${e(role.character)}</small>${control}</div>`:control;
     }).join(''):'';
-    return `<tr class="task-priority-row ${group?'task-group-member':''} priority-${e(priority)} ${t.done?'task-done':''} ${checked?'task-bulk-selected':''}" data-priority="${e(priority)}">
-      ${bulk?cell(`<input type="checkbox" class="task-bulk-checkbox" ${keys} aria-label="Выбрать задачу ${e(t.title)}" ${checked?'checked':''}>`,'task-bulk-cell'):''}
+    return `<tr class="task-priority-row ${group?'task-group-member':''} priority-${e(priority)} ${t.done?'task-done':''}" data-priority="${e(priority)}">
+      ${cell(`<input type="checkbox" class="task-bulk-checkbox" ${keys} aria-label="Выбрать задачу ${e(t.title)}">`,'task-bulk-cell')}
       ${cell(`<button class="task-check ${t.done?'done':''}" data-action="toggle-task" ${keys} title="${t.done?'Вернуть в работу':'Выполнено'}" aria-pressed="${t.done}">${t.done?icon('check'):''}</button>`,'task-completion-cell')}
       ${cell(`<strong class="task-row-title">${e(t.title)}</strong>${t.mine?' <span class="pill">Моя</span>':''}${shared?'<span class="task-shared-label">Один файл</span>':''}`,`task-title-cell ${t.done?'done-text':''}`)}
       ${global?cell(taskProjectVisual(p,ep,linked),'task-project-cell'):''}
@@ -1119,7 +1187,9 @@ function tasksTable(rows,global=false,groups=null){
     const project=g.episodes.length===1?taskProjectVisual(p,ep,linked):`<span class="task-identity task-project-identity"><span class="task-identity-image task-project-image">${projectArt(p)}</span><span class="task-identity-copy"><strong>${e(p.title)}</strong><small>Серий: ${g.episodes.length}</small></span></span>`;
     const completed=g.rows.filter(x=>x.t.done).length;
     return `<tbody><tr class="task-group-summary ${g.done?'task-done':''}">
-      <td colspan="2"><button type="button" class="btn ghost small task-group-toggle" data-action="toggle-task-group" data-group="${e(g.key)}"
+      <td class="task-bulk-cell"><input type="checkbox" class="task-bulk-group-checkbox" data-task-selection-group="${e(panelId)}"
+        aria-label="Выбрать все поручения актёра ${e(linked.actorName)} в проекте ${e(p.title)}"></td>
+      <td class="task-group-toggle-cell"><button type="button" class="btn ghost small task-group-toggle" data-action="toggle-task-group" data-group="${e(g.key)}"
         aria-controls="${e(panelId)}" aria-expanded="${expanded}" aria-label="Поручения актёра ${e(linked.actorName)} в проекте ${e(p.title)}">${icon('chevron')} ${g.rows.length}</button></td>
       <td class="task-title-cell"><strong class="task-row-title">${e(titles.length===1?titles[0]:'Несколько поручений')}</strong><div class="small muted">Задач ${g.rows.length} · Ролей ${g.roles.length}</div></td>
       <td class="task-project-cell">${project}</td><td class="task-actor-cell">${taskActorVisual(linked)}${vacationTag(linked.actorId)}</td>
@@ -1130,8 +1200,8 @@ function tasksTable(rows,global=false,groups=null){
       ${g.rows.map(row=>renderRow(row,true)).join('')}
     </tbody>`;
   };
-  const body=bulk&&groups?groups.map(renderGroup).join(''):`<tbody>${rows.map(row=>renderRow(row)).join('')}</tbody>`;
-  return `<div class="table-wrap task-table-wrap"><table class="tasks-priority-table"><thead><tr>${bulk?'<th class="task-bulk-cell">Выбор</th>':''}<th class="task-completion-cell">Готово</th><th class="task-title-cell">Задача</th>${global?'<th>Проект</th>':''}<th>Актёр</th><th>Персонаж</th><th>Реплики</th>${global?'<th>Статус роли</th>':''}<th>Приоритет</th><th>Срок</th><th class="task-actions-cell"></th></tr></thead>${body}</table></div>`;
+  const body=groups?groups.map(renderGroup).join(''):`<tbody>${rows.map(row=>renderRow(row)).join('')}</tbody>`;
+  return `<div class="table-wrap task-table-wrap"><table class="tasks-priority-table"><thead><tr><th class="task-bulk-cell">Выбор</th><th class="task-completion-cell">Готово</th><th class="task-title-cell">Задача</th>${global?'<th>Проект</th>':''}<th>Актёр</th><th>Персонаж</th><th>Реплики</th>${global?'<th>Статус роли</th>':''}<th>Приоритет</th><th>Срок</th><th class="task-actions-cell"></th></tr></thead>${body}</table></div>`;
 }
 
 function actorAvatar(a,large=false){return `<button type="button" class="actor-avatar ${large?'actor-avatar-large':''}" data-action="actor-avatar" data-actor="${e(a.id)}" title="Изменить аватар" aria-label="Аватар ${e(a.name)}">${a.avatar?`<img src="${e(a.avatar)}" alt="" draggable="false">`:e(a.name.slice(0,2).toUpperCase())}</button>`;}
@@ -2485,13 +2555,13 @@ async function action(a,d,el){
       updateDisclosure(el,panel,expanded);
       break;
     }
-    case 'clear-task-selection':selectedTasks.clear();render();break;
+    case 'clear-task-selection':clearTaskSelection();updateTaskSelection();break;
     case 'delete-selected-tasks':{
       if(!selectedTasks.size)break;
       const keys=new Set(selectedTasks),count=keys.size;
-      confirmAction('Удалить выбранные задачи?',`В историю будут перемещены <strong>${count}</strong> выбранных поручений. Их можно восстановить через кнопку «История» в «Моих поручениях». Удаление синхронизируется с Studio Web.`,'Удалить выбранные',()=>{
+      confirmAction('Удалить выбранные задачи?',`Выбрано задач: <strong>${count}</strong>. Восстановить удалённые задачи можно в «Моих поручениях» через кнопку «История».`,'Удалить выбранные',()=>{
         const result=deleteBulkTasks(state,keys);
-        selectedTasks.clear();
+        clearTaskSelection();
         if(result.removed){persist();toast('Удалено задач: '+result.removed);}
       });
       break;
@@ -2695,6 +2765,21 @@ document.addEventListener('input',event=>{
     item.hidden=!item.dataset.actorSearch.includes(query);
   });
 });
+app.addEventListener('click',event=>{
+  const target=event.target;
+  const checkbox=target.closest('.task-bulk-checkbox');
+  if(checkbox){
+    selectTaskRow(checkbox,checkbox.checked,event.shiftKey);
+    return;
+  }
+  if(target.closest('button,a,input,select,textarea,label,[role="button"],[contenteditable]'))return;
+  const rowCheckbox=target.closest('.task-priority-row')?.querySelector('.task-bulk-checkbox');
+  if(!rowCheckbox)return;
+  const textSelection=window.getSelection();
+  if(!event.shiftKey&&textSelection&&!textSelection.isCollapsed)return;
+  if(event.shiftKey)textSelection?.removeAllRanges();
+  selectTaskRow(rowCheckbox,!rowCheckbox.checked,event.shiftKey);
+});
 document.addEventListener('click',event=>{
   const priorityHeading=event.target.closest('summary.project-priority-heading');
   if(priorityHeading){
@@ -2838,16 +2923,14 @@ document.addEventListener('change',event=>{const el=event.target;
     return;
   }
   if(el.id==='bulk-task-select-all'){
-    const boxes=document.querySelectorAll('.task-bulk-checkbox');
-    for(const box of boxes){const key=bulkTaskKey(box.dataset.id,box.dataset.ep,box.dataset.item);
-      if(el.checked)selectedTasks.add(key);else selectedTasks.delete(key);
-    }
-    render();return;
+    taskSelectionAnchor='';
+    setTaskSelection(app.querySelectorAll('.task-bulk-checkbox'),el.checked);
+    return;
   }
-  if(el.classList.contains('task-bulk-checkbox')){
-    const key=bulkTaskKey(el.dataset.id,el.dataset.ep,el.dataset.item);
-    if(el.checked)selectedTasks.add(key);else selectedTasks.delete(key);
-    render();return;
+  if(el.classList.contains('task-bulk-group-checkbox')){
+    taskSelectionAnchor='';
+    setTaskSelection(taskGroupCheckboxes(el),el.checked);
+    return;
   }
   if(el.id==='project-cover-input'){loadProjectCover(el.files[0]).catch(formError);}
   if(el.id==='role-image-input'){loadRoleImage(el.files[0]).catch(formError);}
