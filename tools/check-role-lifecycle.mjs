@@ -14,5 +14,5 @@ assert.doesNotMatch(app,/data\.inProject/);
 assert.doesNotMatch(app,/class=\\\"in-project\\\"/);
 assert.doesNotMatch(app,/Ещё не в REAPER/);
 assert.doesNotMatch(app,/\/\$\{ep\.roles\.length\} в REAPER/);
-assert.match(app,/принято/);
+assert.equal(roleStageName('done'),'Принято','Accepted remains a distinct role status');
 console.log('PASS: role lifecycle and REAPER tracking UI simplified without losing old roles');

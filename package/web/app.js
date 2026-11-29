@@ -529,9 +529,9 @@ function renderCard(p){
   const ep=progress.episode,open=projectOpenAttrs(p,ep);
   const expanded=expandedProjectRoles.has(p.id);
   const panelId='project-missing-'+p.id;
-  const toggleAttrs='type="button" class="project-missing-toggle project-remaining-count" data-action="toggle-project-missing" data-id="'+e(p.id)+'" aria-controls="'+e(panelId)+'" aria-expanded="'+expanded+'" title="Незавершённые роли"';
+  const toggleAttrs='type="button" class="project-missing-toggle project-remaining-count" data-action="toggle-project-missing" data-id="'+e(p.id)+'" aria-controls="'+e(panelId)+'" aria-expanded="'+expanded+'" title="Роли, ожидающие записи"';
   const progressLabel=projectRoleProgressLabel(p,progress,{toggleAttrs});
-  return `<article class="project-card compact-project" data-color="${e(p.color)}" data-project-id="${e(p.id)}"><div class="project-card-main"><button class="project-picture" ${open} aria-label="Открыть ${e(p.title)}">${projectArt(p)}</button><div class="project-card-name"><button class="card-title" ${open}>${e(p.title)}</button><div class="card-meta">${projectEpisodePicker(p,ep)}</div></div><button class="icon-btn ${p.favorite?'faved':''}" data-action="favorite" data-id="${e(p.id)}" title="Избранное" aria-pressed="${p.favorite}">${icon('star')}</button><button class="icon-btn project-hide-toggle" data-action="toggle-hidden-project" data-id="${e(p.id)}" title="${p.hidden?'Восстановить проект':'Скрыть проект у всех'}" aria-label="${p.hidden?'Восстановить проект':'Скрыть проект у всех'}">${icon(p.hidden?'eye':'eye-off')}</button>${projectPriorityButton(p)}</div><div class="card-stage">${badge(ep)}${episodeAgeBadge(ep)}${progressLabel}${ep.due?`<span class="small ${dueClass(ep.due,ep.stage==='done')}">${dueLabel(ep.due)}</span>`:''}</div>${renderProjectProgressBar(p,progress)}${projectMissingRolesHTML(p,ep,panelId,expanded)}<div class="compact-card-actions"><button class="btn ghost small" ${open}>Открыть${icon('arrow')}</button><div><button class="icon-btn" data-action="quick-reaper" data-id="${e(p.id)}" title="REAPER" aria-label="Открыть REAPER">${icon('reaper')}</button><button class="icon-btn" data-action="quick-folder" data-id="${e(p.id)}" title="Папка проекта" aria-label="Открыть папку">${icon('folder')}</button></div></div></article>`;
+  return `<article class="project-card compact-project" data-color="${e(p.color)}" data-project-id="${e(p.id)}"><div class="project-card-main"><button class="project-picture" ${open} aria-label="Открыть ${e(p.title)}">${projectArt(p)}</button><div class="project-card-name"><button class="card-title" ${open}>${e(p.title)}</button><div class="card-meta">${projectEpisodePicker(p,ep)}</div></div><button class="icon-btn ${p.favorite?'faved':''}" data-action="favorite" data-id="${e(p.id)}" title="Избранное" aria-pressed="${p.favorite}">${icon('star')}</button><button class="icon-btn project-hide-toggle" data-action="toggle-hidden-project" data-id="${e(p.id)}" title="${p.hidden?'Восстановить проект':'Скрыть проект у всех'}" aria-label="${p.hidden?'Восстановить проект':'Скрыть проект у всех'}">${icon(p.hidden?'eye':'eye-off')}</button>${projectPriorityButton(p)}</div><div class="card-stage">${badge(ep)}${episodeAgeBadge(ep)}${progressLabel}${ep.due?`<span class="small ${dueClass(ep.due,ep.stage==='done')}">${dueLabel(ep.due)}</span>`:''}</div>${renderProjectProgressBar(p,progress)}${projectMissingRolesHTML(progress,panelId,expanded)}<div class="compact-card-actions"><button class="btn ghost small" ${open}>Открыть${icon('arrow')}</button><div><button class="icon-btn" data-action="quick-reaper" data-id="${e(p.id)}" title="REAPER" aria-label="Открыть REAPER">${icon('reaper')}</button><button class="icon-btn" data-action="quick-folder" data-id="${e(p.id)}" title="Папка проекта" aria-label="Открыть папку">${icon('folder')}</button></div></div></article>`;
 }
 function renderProjectListRow(p){
   const progress=projectRoleProgress(p,projectProgressEpisodes.get(p.id));
@@ -543,29 +543,28 @@ function renderProjectListRow(p){
     <td>${projectPriorityButton(p)}<button class="icon-btn project-hide-toggle" data-action="toggle-hidden-project" data-id="${e(p.id)}" title="${p.hidden?'Восстановить проект':'Скрыть проект у всех'}" aria-label="${p.hidden?'Восстановить проект':'Скрыть проект у всех'}">${icon(p.hidden?'eye':'eye-off')}</button><button class="btn ghost small" ${open}>Открыть</button></td></tr>`;
 }
 
-function renderProjectProgressBar(p,{episode,accepted,total}){
-  const percent=total?Math.floor(accepted*100/total):0;
+function renderProjectProgressBar(p,{episode,submitted,total}){
+  const percent=total?Math.floor(submitted*100/total):0;
   const tone=total?['red','orange','yellow','green'][Math.min(3,Math.floor(percent/25))]:'none';
-  const summary=total?`${percent}% · Принято ${accepted} из ${total}`:
+  const summary=total?`${percent}% · Сдано ${submitted} из ${total}`:
     'Роли серии пока не добавлены';
   const label=e(episodeLabel(p,episode));
-  return `<progress class="project-progress-bar" data-progress="${tone}" value="${accepted}" max="${total||1}"
-    aria-label="Готовность · ${label}" aria-valuetext="${summary}" title="${label} · ${summary}"></progress>`;
+  return `<progress class="project-progress-bar" data-progress="${tone}" value="${submitted}" max="${total||1}"
+    aria-label="Сдача ролей · ${label}" aria-valuetext="${summary}" title="${label} · ${summary}"></progress>`;
 }
 
-function projectRoleProgressLabel(p,{episode,accepted,total,remaining,tone},{toggleAttrs=''}={}){
+function projectRoleProgressLabel(p,{episode,submitted,total,remaining,tone},{toggleAttrs=''}={}){
   const countLabel=total?`· осталось <b>${remaining}</b>`:'0 ролей';
   const count=toggleAttrs?`<button ${toggleAttrs}>${countLabel}${icon('chevron')}</button>`:
     `<span class="project-remaining-count">${countLabel}</span>`;
   if(!total)return `<span class="progress-text project-role-progress" data-progress="none" title="Роли серии пока не добавлены">${count}</span>`;
-  const summary=`Принято ${accepted} из ${total}. Осталось ${remaining}`;
+  const summary=`Сдано ${submitted} из ${total}. Осталось ${remaining}`;
   const description=e(episodeLabel(p,episode)+' · '+summary);
-  return `<span class="progress-text project-role-progress" data-progress="${tone}" title="${description}" aria-label="${description}"><strong class="project-accepted-count">${accepted}/${total}</strong><span>принято</span>${count}</span>`;
+  return `<span class="progress-text project-role-progress" data-progress="${tone}" title="${description}" aria-label="${description}"><strong class="project-submitted-count">${submitted}/${total}</strong><span>сдано</span>${count}</span>`;
 }
 
-function projectMissingRolesHTML(p,ep,panelId,expanded){
-  const roles=(ep?.roles||[]).filter(r=>r.status!=='done');
-  const rows=roles.map(r=>{
+function projectMissingRolesHTML({episode,remainingRoles},panelId,expanded){
+  const rows=remainingRoles.map(r=>{
     const actor=actorForRole(state,r),image=safeRoleImage(r.image);
     const name=actor?.name||r.actor||'Не назначен';
     const handle=actor?.telegram?'@'+String(actor.telegram).replace(/^@+/,''):'';
@@ -573,8 +572,8 @@ function projectMissingRolesHTML(p,ep,panelId,expanded){
     const count=Number.isInteger(r.lineCount)&&r.lineCount>=0?`<span class="project-missing-lines">${r.lineCount} репл.</span>`:'';
     return `<div class="project-missing-role" data-role-id="${e(r.id)}">${characterImage}<div class="project-missing-identity"><span class="project-missing-name" title="${e(r.character)}">${e(r.character)}</span><div class="project-missing-actor">${actorPickAvatar(actor||{name})}<span class="project-missing-actor-label" title="${e([name,handle].filter(Boolean).join(' · '))}">${e(handle||name)}</span></div></div><div class="project-missing-meta"><span class="project-missing-status status-${e(r.status)}">${e(roleStageName(r.status))}</span>${count}</div></div>`;
   }).join('');
-  const message=ep?.roles?.length?'Все роли приняты':'Роли пока не добавлены';
-  return `<div id="${e(panelId)}" class="project-missing-panel${expanded?' is-expanded':''}" aria-hidden="${!expanded}"${expanded?'':' inert'}><div class="project-missing-clip"><div class="project-missing-body"><div class="project-missing-heading">Незавершённые роли · ${roles.length}</div><div class="project-missing-list">${rows||`<div class="project-missing-empty">${e(message)}</div>`}</div></div></div></div>`;
+  const message=episode?.roles?.length?'Все роли сданы':'Роли пока не добавлены';
+  return `<div id="${e(panelId)}" class="project-missing-panel${expanded?' is-expanded':''}" aria-hidden="${!expanded}"${expanded?'':' inert'}><div class="project-missing-clip"><div class="project-missing-body"><div class="project-missing-heading">Ожидают записи · ${remainingRoles.length}</div><div class="project-missing-list">${rows||`<div class="project-missing-empty">${e(message)}</div>`}</div></div></div></div>`;
 }
 // Collapsible project strips, retaining all existing role cards and their project actions.
 function myRoleSummaryHTML(p,items){
@@ -639,7 +638,7 @@ function groupTaskProjects(taskGroups,reviewedProjects){
     const {p}=group.rows[0];
     if(!projects.has(p.id)){
       const progress=projectRoleProgress(reviewed.get(p.id)||p);
-      const priority=!p.archived&&progress.accepted>0&&progress.remaining>0&&progress.tone==='green';
+      const priority=!p.archived&&progress.submitted>0&&progress.remaining>0&&progress.tone==='green';
       projects.set(p.id,{p,progress,priority,groups:[]});
     }
     projects.get(p.id).groups.push(group);
@@ -1147,6 +1146,11 @@ function renderActors(){
 function selectDirectoryActor(id,panel){
   if(!state.actors.some(a=>a.id===id&&!a.retiredAt))return;
   ui.actorSelected=id;if(panel)ui.actorPanel=panel;render();
+  if(window.matchMedia('(max-width:1200px)').matches){
+    const inspector=document.querySelector('.ad-inspector');
+    inspector?.focus({preventScroll:true});
+    inspector?.scrollIntoView({block:'start'});
+  }
 }
 function actorNotesForm(id){
   const actor=state.actors.find(a=>a.id===id);if(!actor)return;

@@ -22,6 +22,11 @@ assert.equal(data.all.length,3,'Retired actors excluded; unassigned actors retai
 let anna=data.all.find(r=>r.actor.id==='anna');
 assert.equal(anna.pending,1);assert.equal(anna.inReview,1);assert.equal(anna.accepted,1);
 assert.equal(anna.pendingUnknown,1);assert.equal(anna.pendingLines,0);
+assert.equal(anna.debts,1);
+assert.equal(data.all.find(r=>r.actor.id==='boris').debts,0,'A role actively recording is not a debt');
+assert.equal(data.maxLoadScore,7);
+assert.equal(get({workloadQuery:'@anna'}).maxLoadScore,7,'Directory filters keep a comparable meter scale');
+assert.equal(get({actorProject:'two'}).maxLoadScore,1,'Zero workload has a valid scale');
 assert.equal(anna.statistics.averageDays,null,'No synthetic delivery dates');
 assert.equal(anna.status.key,'planned');
 assert.equal(data.all.find(r=>r.actor.id==='boris').tier,'high');
@@ -52,9 +57,12 @@ assert.match(source,/next\.setSelectionRange\(start,end\)/,'Search keeps typing 
 const helpers={e:escapeHTML,icon:name=>`<svg>${name}</svg>`,options:(pairs,value)=>pairs.map(([key,label])=>`<option value="${escapeHTML(key)}" ${key===value?'selected':''}>${escapeHTML(label)}</option>`).join(''),heading:title=>`<h1>${title}</h1>`,actorAvatar:()=>'<span>AVATAR</span>',episodeLabel:()=> 'Серия 1',roleStageName:s=>s};
 const render=overrides=>renderActorDirectory(get(overrides),cloud,{...ui,...overrides},helpers);
 const html=render();
-for(const label of ['Актёры','Основной состав','Вспомогательный состав','Состав не указан','Избранные','На запись','На проверке','Всего ролей','Реплик на запись','Учитывать архивные проекты'])assert.ok(html.includes(label),label);
+for(const label of ['Актёры','Основной состав','Вспомогательный состав','Состав не указан','Избранные','На запись','Долги','На проверке','Всего ролей','Реплик на запись','Учитывать архивные проекты'])assert.ok(html.includes(label),label);
 for(const action of ['actor-select','actor-favorite','actor-recordings','actor-details','edit-actor','actor-cast-tab','actor-panel-tab'])assert.ok(html.includes('data-action="'+action+'"'),action);
 assert.match(html,/0 \+ \?/,'Unknown line counts are visible');
+assert.match(html,/<meter class="ad-load-bar" min="0" max="7" value="1"[^>]*14%/);
+assert.match(html,/<meter class="ad-load-bar" min="0" max="7" value="0"[^>]*0%/);
+assert.match(html,/<meter class="ad-load-bar" min="0" max="7" value="7"[^>]*100%/);
 assert.match(html,/data-actor-drop="cast"/,'Cast drag/drop remains available');
 assert.match(render({actorPanel:'projects'}),/data-qv-role="pending"/,'Project role opens existing quick view');
 assert.match(render({actorPanel:'statistics'}),/Нет|Прочерк/);

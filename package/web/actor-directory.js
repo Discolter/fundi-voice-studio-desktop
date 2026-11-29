@@ -1,5 +1,6 @@
 import {actorWorkloadRows,matchesWorkloadActor} from './actor-workload.js';
 import {actorDeliveryRows} from './actor-statistics.js';
+import {DEBT_STAGES} from './core.js';
 
 export const ACTOR_DIRECTORY_TABS=[['all','Все'],['main','Основной'],['support','Вспомогательный'],['favorites','Избранные']];
 export const ACTOR_PANEL_TABS=[['overview','Обзор'],['projects','Проекты'],['statistics','Статистика'],['notes','Заметки']];
@@ -19,7 +20,9 @@ export function actorDirectoryData(state,cloud,ui){
   const statistics=new Map(actorDeliveryRows(scoped,{vacations:cloud.vacations||[],includeArchived:true}).map(r=>[r.actor.id,r]));
   const favorites=new Set(ui.actorFavorites||[]);
   const all=actorWorkloadRows(scoped,{includeArchived:true}).map(row=>({...row,
+    debts:row.assignments.filter(role=>DEBT_STAGES.includes(role.status)).length,
     favorite:favorites.has(row.actor.id),status:actorDirectoryStatus(row,cloud.vacations),statistics:statistics.get(row.actor.id)}));
+  const maxLoadScore=all.reduce((max,row)=>Math.max(max,row.score),1);
   const rows=all.filter(row=>{
     const a=row.actor;
     return (!ui.actorCast||ui.actorCast==='all'||(ui.actorCast==='favorites'?row.favorite:a.castGroup===ui.actorCast))&&
@@ -34,5 +37,5 @@ export function actorDirectoryData(state,cloud,ui){
     const load=ui.actorSort==='load-desc'?b.score-a.score:ui.actorSort==='load-asc'?a.score-b.score:0;
     return load||a.actor.name.localeCompare(b.actor.name,'ru',{sensitivity:'base'});
   });
-  return {all,rows,projects,project,scoped};
+  return {all,rows,projects,project,scoped,maxLoadScore};
 }

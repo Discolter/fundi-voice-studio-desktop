@@ -305,7 +305,7 @@
   & .project-role-progress[data-progress="yellow"] { --project-count-color: var(--project-count-yellow); }
   & .project-role-progress[data-progress="green"] { --project-count-color: var(--project-count-green); }
 
-  & .project-role-progress :is(.project-accepted-count, .project-remaining-count b) {
+  & .project-role-progress :is(.project-submitted-count, .project-remaining-count b) {
     color: var(--project-count-color, var(--text));
   }
 

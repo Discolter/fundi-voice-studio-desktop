@@ -433,15 +433,16 @@ export function latestProjectEpisode(project){
   return (project?.episodes||[]).reduce((latest,episode)=>
     !latest||weight(episode)>=weight(latest)?episode:latest,null);
 }
+const submittedRoleStages=new Set(['received','processing','processed','done']);
 export function projectRoleProgress(project,episodeId){
   const episode=(episodeId&&project?.episodes?.find(item=>item.id===episodeId))||latestProjectEpisode(project);
   const roles=episode?.roles||[];
-  const total=roles.length,accepted=roles.filter(role=>role.status==='done').length;
-  const remaining=total-accepted;
+  const remainingRoles=roles.filter(role=>!submittedRoleStages.has(role.status));
+  const total=roles.length,remaining=remainingRoles.length,submitted=total-remaining;
   // The final three unfinished characters count as almost complete, regardless of percentage.
   // No roles means "not started", not 100% completed.
-  const tone=total===0?'none':remaining<=3?'green':accepted*2<total?'red':'yellow';
-  return {episode,accepted,total,remaining,tone};
+  const tone=total===0?'none':remaining<=3?'green':submitted*2<total?'red':'yellow';
+  return {episode,submitted,total,remaining,tone,remainingRoles};
 }
 export function currentEpisode(p) { return p.episodes.find(ep=>ep.stage!=='done') || p.episodes[p.episodes.length-1]; }
 export function nearestDue(p) { return p.episodes.filter(e=>e.stage!=='done' && e.due).map(e=>e.due).sort()[0] || ''; }
@@ -454,8 +455,8 @@ export function selectProjects(state,{query='',filter='all',sort='recent',archiv
     if(sort==='progress') {
       const ap=projectRoleProgress(a,progressEpisodes?.get(a.id)),bp=projectRoleProgress(b,progressEpisodes?.get(b.id));
       if(!ap.total!==!bp.total) return ap.total?-1:1;
-      // Compare exact accepted fractions; use the remaining workload to break ties.
-      return bp.accepted*ap.total-ap.accepted*bp.total || ap.remaining-bp.remaining || a.title.localeCompare(b.title,'ru');
+      // Compare exact submission fractions; use the remaining workload to break ties.
+      return bp.submitted*ap.total-ap.submitted*bp.total || ap.remaining-bp.remaining || a.title.localeCompare(b.title,'ru');
     }
     if(a.favorite!==b.favorite) return a.favorite?-1:1;
     if(sort==='name') return a.title.localeCompare(b.title,'ru');
