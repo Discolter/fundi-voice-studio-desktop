@@ -599,7 +599,7 @@ body[data-theme=light] .role-actor-hidden-label,body[data-theme=silver] .role-ac
   display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:5px;min-width:0;
   font-size:10px;line-height:1.6;color:var(--muted);
 }
-:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress .project-accepted-count{
+:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress .project-submitted-count{
   font-size:13px;line-height:1.3;font-weight:800;letter-spacing:.1px;
   font-variant-numeric:tabular-nums;
 }
@@ -609,11 +609,11 @@ body[data-theme=light] .role-actor-hidden-label,body[data-theme=silver] .role-ac
 :is(.compact-project,.task-project-summary,.projects-table) .project-role-progress .project-remaining-count b{
   color:inherit;font-weight:750;font-variant-numeric:tabular-nums;
 }
-:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="red"] .project-accepted-count,
+:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="red"] .project-submitted-count,
 :is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="red"] .project-remaining-count b{color:#ff8585}
-:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="yellow"] .project-accepted-count,
+:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="yellow"] .project-submitted-count,
 :is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="yellow"] .project-remaining-count b{color:#f4ce74}
-:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="green"] .project-accepted-count,
+:is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="green"] .project-submitted-count,
 :is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="green"] .project-remaining-count b{color:#60dda2}
 :is(.compact-project,.task-project-summary,.projects-table) .project-role-progress[data-progress="none"]{color:var(--muted)}
 

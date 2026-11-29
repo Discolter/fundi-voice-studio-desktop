@@ -12,7 +12,7 @@ const project={id:'test',title:'Тестовый тайтл',color:'violet',favo
 ]};
 assert.equal(latestProjectEpisode(project).number,'12','Choose the highest numbered episode, not the last array entry');
 assert.deepEqual(projectRoleProgress(project),{
-  episode:project.episodes[1],total:8,accepted:4,remaining:4,tone:'yellow'
+  episode:project.episodes[1],total:8,submitted:4,remaining:4,tone:'yellow',remainingRoles:project.episodes[1].roles.slice(4)
 },'Exactly half complete is yellow unless only 3 roles are left');
 project.episodes[1].roles=roles(8,3);
 assert.equal(projectRoleProgress(project).tone,'red','Less than half is red');
@@ -21,19 +21,21 @@ assert.equal(projectRoleProgress(project).tone,'green','3 remaining takes preced
 project.episodes[1].roles=roles(10,6);
 assert.equal(projectRoleProgress(project).tone,'yellow','More than 3 remaining is still yellow');
 project.episodes[1].roles=roles(10,10);
-assert.equal(projectRoleProgress(project).tone,'green','Fully accepted is green');
+assert.equal(projectRoleProgress(project).tone,'green','All submitted is green');
 project.episodes[1].roles=roles(4,0);
-assert.equal(projectRoleProgress(project).tone,'red','4 unaccepted roles are red');
+assert.equal(projectRoleProgress(project).tone,'red','4 unsubmitted roles are red');
 project.episodes[1].roles=roles(3,0);
-assert.equal(projectRoleProgress(project).tone,'green','3 unaccepted roles follow requested green threshold');
+assert.equal(projectRoleProgress(project).tone,'green','3 unsubmitted roles follow requested green threshold');
 project.episodes[1].roles=[];
-assert.deepEqual(projectRoleProgress(project),{episode:project.episodes[1],total:0,accepted:0,remaining:0,tone:'none'},
+assert.deepEqual(projectRoleProgress(project),{episode:project.episodes[1],total:0,submitted:0,remaining:0,tone:'none',remainingRoles:[]},
   'Use the newest episode until a specific episode is selected');
-assert.deepEqual(projectRoleProgress(project,'e8'),{episode:project.episodes[0],total:10,accepted:4,remaining:6,tone:'red'});
+assert.deepEqual(projectRoleProgress(project,'e8'),{episode:project.episodes[0],total:10,submitted:4,remaining:6,tone:'red',remainingRoles:project.episodes[0].roles.slice(4)});
 assert.equal(projectRoleProgress(project,'deleted-episode').episode.number,'12','An obsolete choice uses the newest episode');
 assert.equal(projectRoleProgress({episodes:[episode(1,0,0),episode(2,0,0)]}).tone,'none','All-empty project remains neutral');
-project.episodes[1].roles=[{status:'received'},{status:'retake'},{status:'processing'},{status:'done'}];
-assert.equal(projectRoleProgress(project).accepted,1,'Only accepted (done) roles count');
+project.episodes[1].roles=['waiting','recording','received','processing','processed','retake','pickup','done'].map(status=>({status}));
+const mixedProgress=projectRoleProgress(project);
+assert.equal(mixedProgress.submitted,4,'Received, current and legacy processing, and accepted roles count');
+assert.deepEqual(mixedProgress.remainingRoles.map(role=>role.status),['waiting','recording','retake','pickup']);
 project.episodes[1].stage='done'; // Stage has no influence on latest-series selection.
 assert.equal(latestProjectEpisode(project).number,'12');
 const ties={episodes:[episode(4,1,0),episode(4,1,1)]};
@@ -43,7 +45,7 @@ const before=JSON.stringify(project);
 projectRoleProgress(project);
 assert.equal(JSON.stringify(project),before,'Reading progress must never modify saved project state');
 
-// Progress sorting follows the same episode and accepted statuses as the cards.
+// Progress sorting follows the same episode and submission statuses as the cards.
 const sortable=(title,total,accepted,favorite=false)=>({
   id:title, title, favorite, archived:false, hidden:false,
   episodes:[{...episode(1,total,accepted),resources:[],tasks:[]}]
@@ -61,7 +63,7 @@ assert.deepEqual(sorted(chooseNearFirst),[complete,near,smallHalf,half,zero,blan
   'Sorting uses the same selected episode as the card');
 near.episodes[0].roles=roles(9,9);
 assert.deepEqual(sorted().slice(-2),[near,blankProject],'A change to another episode preserves the default sorting');
-near.episodes[1].roles=roles(9,8);
+near.episodes[1].roles=roles(9,8).map(role=>role.status==='done'?{...role,status:'received'}:role);
 assert.deepEqual(sorted(),[complete,near,smallHalf,half,zero,blankProject],'Adding roles to the current episode restores progress sorting');
 near.episodes[1].roles=roles(9,9);
 assert.deepEqual(sorted().slice(0,2),[complete,near],'Recompute progress when role statuses change');
@@ -99,12 +101,12 @@ for(const [accepted,tone] of [[0,'red'],[1,'red'],[2,'orange'],[3,'orange'],[4,'
 project.episodes[1].roles=roles(8,4);
 let html=display(project);
 assert.match(html,/data-progress="yellow"/);
-assert.match(html,/class="project-accepted-count">4\/8/);
+assert.match(html,/class="project-submitted-count">4\/8<\/strong><span>сдано<\/span>/);
 assert.match(html,/осталось <b>4<\/b>/);
 assert.match(html,/Серия 12/);
 assert.match(html,/aria-expanded="false"/);
 assert.match(html,/aria-hidden="true" inert/);
-assert.match(html,/Незавершённые роли · 4/);
+assert.match(html,/Ожидают записи · 4/);
 assert.equal((html.match(/class="project-missing-role"/g)||[]).length,4);
 assert.doesNotMatch(html,/data-role-id="role-0"/);
 assert.match(html,/@test_actor/);
@@ -113,17 +115,17 @@ assert.doesNotMatch(html,/15\/15/,'Do not display totals from older episodes');
 project.episodes[1].roles=roles(8,5);
 html=display(project);
 assert.match(html,/data-progress="green"/);
-assert.match(html,/class="project-accepted-count">5\/8/);
+assert.match(html,/class="project-submitted-count">5\/8/);
 project.episodes[0].roles=roles(10,10);
 project.episodes[1].roles=[];
 html=display(project);
 assert.match(html,/data-progress="none"/);
 assert.match(html,/0 ролей/);
-assert.doesNotMatch(html,/class="project-accepted-count"/,'A finished previous episode does not supply card totals');
+assert.doesNotMatch(html,/class="project-submitted-count"/,'A finished previous episode does not supply card totals');
 assert.match(html,/value="e12" selected>Серия 12/);
 assert.match(html,/data-age-episode="12"/);
 assert.match(app,/episodeAgeBadge\(ep,true\)/,'List view also displays episode age');
-assert.match(html,/Незавершённые роли · 0/);
+assert.match(html,/Ожидают записи · 0/);
 assert.match(html,/Роли пока не добавлены/);
 assert.doesNotMatch(html,/data-role-id=/);
 checkBar(html,'none',0,0);
@@ -133,12 +135,16 @@ html=display(blank);
 assert.match(html,/data-progress="none"/);
 assert.match(html,/0 ролей/);
 assert.match(html,/Роли пока не добавлены/);
-assert.doesNotMatch(html,/class="project-accepted-count"/);
+assert.doesNotMatch(html,/class="project-submitted-count"/);
 project.episodes[1].roles=roles(8,4);
-const reviewAdjusted=withRoleReviews({projects:[project]},[{actorId:'actor-4',roleId:'role-4',state:'accepted',submissionId:12}]).projects[0];
+const reviewAdjusted=withRoleReviews({projects:[project]},[{actorId:'actor-4',roleId:'role-4',state:'pending',submissionId:12}]).projects[0];
 html=display(reviewAdjusted);
-assert.match(html,/class="project-accepted-count">5\/8/,'Cloud-accepted role contributes to card count');
-assert.doesNotMatch(html,/data-role-id="role-4"/,'Cloud accepted roles must not appear in the list');
+assert.match(html,/class="project-submitted-count">5\/8/,'New cloud submission contributes to card count');
+assert.doesNotMatch(html,/data-role-id="role-4"/,'Submitted roles are removed from the remaining list');
+const retake=withRoleReviews({projects:[reviewAdjusted]},[{actorId:'actor-4',roleId:'role-4',state:'retake',submissionId:12}]).projects[0];
+html=display(retake);
+assert.match(html,/class="project-submitted-count">4\/8/,'A requested retake goes back to remaining roles');
+assert.match(html,/data-role-id="role-4"/);
 
 const recover={...project,id:'recover',title:'Адский Рай 2 (Recover)',episodes:[
   episode(1,24,12),episode(2,0,0,'unset'),episode(3,0,0,'unset')
@@ -152,29 +158,29 @@ html=display(recover);
 assert.match(html,/value="e1" selected>Серия 01/);
 assert.match(html,/data-age-episode="1"/);
 assert.match(html,/data-action="open-project" data-id="recover" data-ep="e1"/);
-assert.match(html,/project-accepted-count">12\/24/);
+assert.match(html,/project-submitted-count">12\/24/);
 assert.match(html,/осталось <b>12<\/b>/);
-assert.match(html,/Незавершённые роли · 12/);
+assert.match(html,/Ожидают записи · 12/);
 assert.equal((html.match(/class="project-missing-role"/g)||[]).length,12);
 assert.doesNotMatch(html,/data-role-id="role-0"/);
 const updatedRecover=withRoleReviews({projects:[recover]},[
-  {actorId:'actor-12',roleId:'role-12',state:'accepted',submissionId:12}
+  {actorId:'actor-12',roleId:'role-12',state:'pending',submissionId:12}
 ]).projects[0];
 html=display(updatedRecover);
-assert.match(html,/project-accepted-count">13\/24/);
+assert.match(html,/project-submitted-count">13\/24/);
 assert.doesNotMatch(html,/data-role-id="role-12"/);
 const listRow=renderProjectListRow(updatedRecover);
 assert.match(listRow,/value="e1" selected>Серия 01/);
-assert.match(listRow,/project-accepted-count">13\/24/);
+assert.match(listRow,/project-submitted-count">13\/24/);
 checkBar(html,'yellow',13,24);
 checkBar(listRow,'yellow',13,24);
-assert.match(listRow,/aria-valuetext="54% · Принято 13 из 24"/);
+assert.match(listRow,/aria-valuetext="54% · Сдано 13 из 24"/);
 assert.match(display(project),/value="e12" selected/,'Another project has its own selection');
 recover.episodes[2].roles=roles(5,0);
 html=display(recover);
-assert.match(html,/project-accepted-count">12\/24/,'Newer roles leave a deliberate selection in place');
+assert.match(html,/project-submitted-count">12\/24/,'Newer roles leave a deliberate selection in place');
 progressEpisodes.set(recover.id,'e3');
-assert.match(display(recover),/project-accepted-count">0\/5/);
+assert.match(display(recover),/project-submitted-count">0\/5/);
 progressEpisodes.set(recover.id,'absent');
 assert.match(display(recover),/value="e3" selected>Серия 03/);
 assert.doesNotMatch(display({...recover,episodes:[recover.episodes[0]]}),/project-episode-select/,

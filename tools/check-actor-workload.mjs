@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {actorWorkloadRows,actorWorkloadGroups,matchesWorkloadActor} from '../package/web/actor-workload.js';
 
 const actor=(id,name)=>({id,name,telegram:id,avatar:'',notes:''});
@@ -70,48 +69,5 @@ const unchanged=JSON.stringify(state);
 actorWorkloadRows(state);
 assert.equal(JSON.stringify(state),unchanged,'Dashboard reads roles without mutating assignments');
 
-// Check the real UI and nav wiring, and render with deterministic stubs.
-const source=readFileSync('package/web/app.js','utf8');
-const css=readFileSync('package/web/compact.css','utf8');
-const host=readFileSync('package/LocalServer.cs','utf8');
-assert.match(source,/import \{actorWorkloadRows,actorWorkloadGroups\} from '\.\/actor-workload\.js'/);
-assert.match(source,/\['workload','workload','Нагрузка'\]/);
-assert.match(source,/if\(ui\.page==='workload'\)return renderWorkload\(\)/);
-assert.match(source,/workloadIncludeArchive/);
-assert.match(source,/id='workload-include-archive'|id="workload-include-archive"/);
-assert.match(source,/data-qv-open="actor"/);
-assert.ok(!source.includes('class="icon-btn casting-table-button"'),'Remove the quick casting button from role rows');
-assert.ok(host.includes('"/actor-workload.js"'),'New local module must be served in Windows Studio');
-assert.ok(css.includes('.workload-grid')&&css.includes('.workload-actor-card'),'Workload board needs usable responsive layout');
-assert.ok(css.includes('#workload-search')&&css.includes('.workload-search-wrap'),'Dedicated search must be responsive');
-assert.match(source,/id="workload-search"/,'Workload search input exists');
-assert.match(source,/placeholder="Имя актёра или @Telegram"/,'Search mentions both name and handle');
-assert.match(source,/actorQuery:ui\.workloadQuery/,'Workload query is wired into actor filtering');
-assert.match(source,/if\(event\.target\.id==='workload-search'\)/,'Each input edit updates filtered cards');
-assert.match(source,/case 'workload-search-clear'/,'Clear button restores all actors');
-assert.match(source,/next\.setSelectionRange\(start,end\)/,'Typing keeps its caret position');
-const begin=source.indexOf('function renderWorkload(){');
-const end=source.indexOf('function renderActors(){',begin);
-assert.ok(begin>=0&&end>begin,'Workload dashboard source must exist');
-const render=new Function('actorWorkloadRows','actorWorkloadGroups','state','ui','e','icon','vacationTag','heading',
-  source.slice(begin,end)+'; return renderWorkload;')(
-  actorWorkloadRows,actorWorkloadGroups,state,{query:'',workloadIncludeArchive:false},
-  value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),
-  name=>'<svg>'+name+'</svg>',id=>id==='busy'?'<span>В отпуске</span>':'',
-  (title,sub)=>'<h1>'+title+'</h1><p>'+sub+'</p>'
-);
-const html=render();
-assert.match(html,/<h1>Нагрузка<\/h1>/);
-assert.match(html,/Высокая нагрузка/);
-assert.match(html,/Средняя нагрузка/);
-assert.match(html,/Низкая нагрузка/);
-assert.match(html,/На запись/);
-assert.match(html,/На проверке/);
-assert.match(html,/Всего ролей/);
-assert.match(html,/data-qv-actor="heavy"/);
-assert.match(html,/7\s*<\/strong><small>Всего ролей<\/small>/);
-assert.match(html,/В отпуске/);
-assert.match(html,/Учитывать архивные проекты/);
-assert.match(html,/id="workload-search"/);
-assert.match(html,/Имя актёра или @Telegram/);
-console.log('PASS: high/medium/low workload by roles and known lines, archive scope, all actors, live UI and removed shortcut');
+// Unified UI behavior is covered by check-actor-directory.mjs.
+console.log('PASS workload: role stages, known lines, archive scope, search, immutable data');

@@ -282,7 +282,7 @@ body:is([data-theme="light"],[data-theme="silver"]) .tasks-priority-table{--task
 .task-project-heading>small{font-size:12px;color:var(--muted)}
 .task-project-metrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .task-project-summary .project-role-progress{font-size:12px}
-.task-project-summary .project-role-progress .project-accepted-count{font-size:15px}
+.task-project-summary .project-role-progress .project-submitted-count{font-size:15px}
 .task-project-count,.task-project-priority-label{font-size:12px;white-space:nowrap}
 .task-project-count{color:var(--muted);padding-left:12px;border-left:1px solid var(--line)}
 .task-project-count strong{color:var(--text);font-variant-numeric:tabular-nums}
@@ -294,9 +294,9 @@ body:is([data-theme="light"],[data-theme="silver"]) .tasks-priority-table{--task
 .task-project-priority .task-project-summary:hover{background:color-mix(in srgb,var(--task-project-accent) 13%,var(--panel))}
 .task-project-priority-label{color:var(--task-project-accent);font-weight:650}
 body:is([data-theme="light"],[data-theme="silver"]) .task-project-priority{--task-project-accent:#16704c}
-body:is([data-theme="light"],[data-theme="silver"]) .task-project-summary .project-role-progress[data-progress="green"] :is(.project-accepted-count,.project-remaining-count b){color:#16704c}
-body:is([data-theme="light"],[data-theme="silver"]) .task-project-summary .project-role-progress[data-progress="yellow"] :is(.project-accepted-count,.project-remaining-count b){color:#815b12}
-body:is([data-theme="light"],[data-theme="silver"]) .task-project-summary .project-role-progress[data-progress="red"] :is(.project-accepted-count,.project-remaining-count b){color:#a82c40}
+body:is([data-theme="light"],[data-theme="silver"]) .task-project-summary .project-role-progress[data-progress="green"] :is(.project-submitted-count,.project-remaining-count b){color:#16704c}
+body:is([data-theme="light"],[data-theme="silver"]) .task-project-summary .project-role-progress[data-progress="yellow"] :is(.project-submitted-count,.project-remaining-count b){color:#815b12}
+body:is([data-theme="light"],[data-theme="silver"]) .task-project-summary .project-role-progress[data-progress="red"] :is(.project-submitted-count,.project-remaining-count b){color:#a82c40}
 .task-project-chevron{width:16px;height:16px;color:var(--muted);transition:transform 280ms cubic-bezier(.22,1,.36,1)}
 .task-project-summary[aria-expanded=true] .task-project-chevron{transform:rotate(90deg)}
 @media(max-width:720px){
