@@ -196,6 +196,19 @@ namespace FundiVoice {
             }
         }
         public object FilesNow(){RefreshFiles(true);MarkFilesSeen();return Status();}
+        public object CheckRecordingUpload(string fileId){
+            Recording(fileId);
+            try{
+                FileRequest("/v1/studio/files/check","POST",new{fileId=fileId});
+            }catch(CloudFault problem){
+                if(problem.Code=="upload_incomplete")
+                    throw new CloudFault(409,"upload_incomplete","Файл ещё не загружен полностью. Если передача остановилась, актёр может продолжить её с тем же файлом.");
+                if(problem.Code=="server_outdated")
+                    throw new CloudFault(404,"file_check_unavailable","Для проверки загрузки нужно обновление Fundi Voice Cloud.");
+                throw;
+            }
+            return FilesNow();
+        }
         Dictionary<string,object> Recording(string id){
             Guid parsed;if(!Guid.TryParseExact(id,"D",out parsed))throw new CloudFault(400,"invalid_file_id","Файл не найден. Обнови список записей.");
             lock(gate){foreach(var raw in recordingFiles){var item=JsonData.D(raw);if(JsonData.S(item,"fileId")==id)return item;}}
