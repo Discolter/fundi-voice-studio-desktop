@@ -1,4 +1,5 @@
 import {ACTOR_DIRECTORY_TABS,ACTOR_PANEL_TABS,ACTOR_LOAD_LABELS} from './actor-directory.js';
+import {ACTOR_GROUPS} from './core.js';
 
 const days=value=>value===null?'—':value<1?(value*24).toLocaleString('ru-RU',{maximumFractionDigits:1})+' ч':value.toLocaleString('ru-RU',{maximumFractionDigits:1})+' дн.';
 const lines=row=>row.pendingUnknown?row.pendingLines+' + ?':String(row.pendingLines);
@@ -29,13 +30,21 @@ export function renderActorDirectory(data,cloud,ui,{e,icon,options,heading,actor
   for(const [cast,label] of [['main','Основной состав'],['support','Вспомогательный состав'],['','Состав не указан']]){
     const members=rows.filter(r=>(r.actor.castGroup||'')===cast);
     if(!members.length&&(!cast||ui.actorCast!=='all'||ui.workloadQuery||ui.query||ui.actorGender!=='all'||ui.actorStatus!=='all'||ui.actorLoad!=='all'||data.project))continue;
-    html+=`<tbody data-actor-drop="cast" data-drop-cast="${cast}"><tr class="ad-group"><th colspan="6" scope="rowgroup"><div><span>${label}<small>${members.length}</small></span><button type="button" class="text-button" data-action="new-actor" data-cast="${cast}">${icon('plus')}Добавить</button></div></th></tr>`;
-    for(const row of members){
-      const a=row.actor,ps=projects.filter(p=>row.projects.has(p.id)),isSelected=a.id===selected?.actor.id;
-      html+=`<tr class="ad-row ${isSelected?'is-selected':''}" data-actor-row="${e(a.id)}" draggable="true" data-drag-actor="${e(a.id)}" data-qv-context="actor" data-qv-actor="${e(a.id)}"><td class="ad-favorite">${favorite(row)}</td><td><div class="ad-person">${actorAvatar(a)}<button type="button" class="ad-person-name" data-action="actor-select" data-actor="${e(a.id)}" aria-pressed="${isSelected}"><strong>${e(a.name)}</strong><small>${a.telegram?'@'+e(a.telegram):'Telegram не указан'}</small></button></div></td><td>${status(row)}</td><td>${load(row)}<small class="ad-work-count">${roles(row.pending)} · ${lines(row)} репл.</small></td><td><div class="ad-project-tags">${ps.slice(0,2).map(projectTag).join('')}${ps.length>2?`<button type="button" class="ad-project-tag" data-action="actor-panel-projects" data-actor="${e(a.id)}" title="Все проекты">+${ps.length-2}</button>`:!ps.length?'<span class="ad-muted">Нет проектов</span>':''}</div></td><td><div class="ad-actions">${quick(row)}</div></td></tr>`;
-    }
+    const dropAttrs=`data-actor-drop="cast" data-drop-cast="${cast}"`;
+    html+=`<tbody ${dropAttrs}><tr class="ad-group"><th colspan="6" scope="rowgroup"><div><span>${label}<small>${members.length}</small></span><button type="button" class="text-button" data-action="new-actor" data-cast="${cast}">${icon('plus')}Добавить</button></div></th></tr>`;
     if(!members.length)html+='<tr><td colspan="6" class="ad-empty-group">В этом составе пока никого нет. Можно добавить или перетащить актёра.</td></tr>';
     html+='</tbody>';
+    for(const [voice,voiceLabel] of ACTOR_GROUPS){
+      const group=members.filter(({actor})=>(actor.voiceGroup||'')===voice);
+      if(!group.length)continue;
+      const groupName=voice?voiceLabel:'Голос не указан';
+      html+=`<tbody class="ad-voice-group" ${dropAttrs} data-voice-group="${voice||'unspecified'}"><tr class="ad-voice-heading"><th colspan="6" scope="rowgroup"><span><i class="ad-voice-marker" aria-hidden="true"></i>${groupName}<small>${group.length}</small></span></th></tr>`;
+      for(const row of group){
+        const a=row.actor,ps=projects.filter(p=>row.projects.has(p.id)),isSelected=a.id===selected?.actor.id;
+        html+=`<tr class="ad-row ${isSelected?'is-selected':''}" data-actor-row="${e(a.id)}" draggable="true" data-drag-actor="${e(a.id)}" data-qv-context="actor" data-qv-actor="${e(a.id)}"><td class="ad-favorite">${favorite(row)}</td><td><div class="ad-person">${actorAvatar(a)}<button type="button" class="ad-person-name" data-action="actor-select" data-actor="${e(a.id)}" aria-pressed="${isSelected}"><strong>${e(a.name)}</strong><small>${a.telegram?'@'+e(a.telegram):'Telegram не указан'}</small></button></div></td><td>${status(row)}</td><td>${load(row)}<small class="ad-work-count">${roles(row.pending)} · ${lines(row)} репл.</small></td><td><div class="ad-project-tags">${ps.slice(0,2).map(projectTag).join('')}${ps.length>2?`<button type="button" class="ad-project-tag" data-action="actor-panel-projects" data-actor="${e(a.id)}" title="Все проекты">+${ps.length-2}</button>`:!ps.length?'<span class="ad-muted">Нет проектов</span>':''}</div></td><td><div class="ad-actions">${quick(row)}</div></td></tr>`;
+      }
+      html+='</tbody>';
+    }
   }
   html+='</table></div>';
   if(!rows.length)html+='<div class="ad-empty">Актёры не найдены.<br><button type="button" class="text-button" data-action="actor-filters-reset">Сбросить фильтры и поиск</button></div>';
@@ -44,7 +53,7 @@ export function renderActorDirectory(data,cloud,ui,{e,icon,options,heading,actor
   if(!selected)html+='<div class="ad-empty">Выбери актёра из списка</div>';
   else{
     const a=selected.actor,stats=selected.statistics,ps=scoped.projects.filter(p=>selected.projects.has(p.id));
-    html+=`<div class="ad-profile"><div class="ad-profile-tools"><span>КАРТОЧКА АКТЁРА</span>${favorite(selected)}</div><div class="ad-profile-person">${actorAvatar(a,true)}<div><h2>${e(a.name)}</h2><p>${a.telegram?'@'+e(a.telegram):'Telegram не указан'}</p></div></div><div class="ad-profile-status">${status(selected)}<span>${a.castGroup==='main'?'Основной состав':a.castGroup==='support'?'Вспомогательный состав':'Состав не указан'} · ${a.voiceGroup==='male'?'Мужской голос':a.voiceGroup==='female'?'Женский голос':'Голос не указан'}</span></div><div class="ad-profile-actions"><button type="button" class="btn primary small" data-action="actor-details" data-actor="${e(a.id)}">${icon('play')}Демо</button><button type="button" class="btn ghost small" data-action="actor-recordings" data-actor="${e(a.id)}">${icon('mic')}Записи</button>${button('edit-actor',a,'Редактировать','edit')}</div></div>`;
+    html+=`<div class="ad-profile"><div class="ad-profile-tools"><span>КАРТОЧКА АКТЁРА</span>${favorite(selected)}</div><div class="ad-profile-person">${actorAvatar(a,true)}<div><h2>${e(a.name)}</h2><p>${a.telegram?'@'+e(a.telegram):'Telegram не указан'}</p></div></div><div class="ad-profile-status">${status(selected)}<span>${a.castGroup==='main'?'Основной состав':a.castGroup==='support'?'Вспомогательный состав':'Состав не указан'} · <span class="ad-profile-voice" data-voice-group="${e(a.voiceGroup||'unspecified')}">${a.voiceGroup==='male'?'Мужской голос':a.voiceGroup==='female'?'Женский голос':'Голос не указан'}</span></span></div><div class="ad-profile-actions"><button type="button" class="btn primary small" data-action="actor-details" data-actor="${e(a.id)}">${icon('play')}Демо</button><button type="button" class="btn ghost small" data-action="actor-recordings" data-actor="${e(a.id)}">${icon('mic')}Записи</button>${button('edit-actor',a,'Редактировать','edit')}</div></div>`;
     html+=`<div class="ad-panel-tabs" role="tablist" aria-label="Карточка актёра">${ACTOR_PANEL_TABS.map(([key,label])=>`<button type="button" role="tab" aria-selected="${ui.actorPanel===key}" data-action="actor-panel-tab" data-value="${key}">${label}</button>`).join('')}</div><div class="ad-panel-body">`;
     const projectList=()=> (ui.actorPanel==='overview'?ps.slice(0,3):ps).map(p=>{
       const assignments=selected.assignments.filter(r=>r.projectId===p.id);
