@@ -64,6 +64,12 @@ assert.match(html,/<meter class="ad-load-bar" min="0" max="7" value="1"[^>]*14%/
 assert.match(html,/<meter class="ad-load-bar" min="0" max="7" value="0"[^>]*0%/);
 assert.match(html,/<meter class="ad-load-bar" min="0" max="7" value="7"[^>]*100%/);
 assert.match(html,/data-actor-drop="cast"/,'Cast drag/drop remains available');
+const groups=[...html.matchAll(/<tbody class="ad-voice-group" data-actor-drop="cast" data-drop-cast="([^"]*)" data-voice-group="([^"]+)">([\s\S]*?)<\/tbody>/g)];
+assert.deepEqual(groups.map(([,cast,voice,markup])=>[cast,voice,...Array.from(markup.matchAll(/data-actor-row="([^"]+)"/g),m=>m[1])]),[
+  ['main','female','anna'],['support','male','boris'],['','unspecified','empty']
+],'Each actor belongs to the right voice group within their cast');
+assert.match(render({actorGender:'male'}),/<th colspan="6" scope="rowgroup">[^\n]*Мужские голоса/);
+assert.doesNotMatch(render({actorGender:'male'}),/Женские голоса|Голос не указан<small>/,'Filtered voice groups are hidden when empty');
 assert.match(render({actorPanel:'projects'}),/data-qv-role="pending"/,'Project role opens existing quick view');
 assert.match(render({actorPanel:'statistics'}),/Нет|Прочерк/);
 assert.match(render({actorPanel:'notes'}),/data-action="actor-notes"/);
