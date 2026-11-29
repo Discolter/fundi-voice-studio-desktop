@@ -1,4 +1,4 @@
-// Bulk selection for Studio's "Мои задачи". The key includes the project and episode
+// Bulk selection for episode tasks and personal assignments. The key includes the project and episode
 // so tasks from different series cannot accidentally affect one another.
 import {archiveTask} from './task-history.js';
 export const bulkTaskKey=(projectId,episodeId,taskId)=>JSON.stringify([String(projectId),String(episodeId),String(taskId)]);
