@@ -332,6 +332,7 @@ namespace FundiVoice {
                     else if(route=="cloud/resources")result=Cloud.StudioResources(S(dataBody,"action"),
                         FundiVoice.Desktop.JsonData.D(dataBody.ContainsKey("data")?dataBody["data"]:null));
                     else if(route=="cloud/files")result=Cloud.FilesNow();
+                    else if(route=="cloud/files/check")result=Cloud.CheckRecordingUpload(S(dataBody,"fileId"));
                     else if(route=="cloud/files/download"){
                         string folder=S(dataBody,"folder");
                         if(folder=="")folder=FundiVoice.Desktop.NativeFileDialogs.Pick(true);

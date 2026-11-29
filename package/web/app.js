@@ -1458,7 +1458,7 @@ async function refreshAllStudio(button){
   }catch(err){toast('Не удалось обновить данные: '+err.message,true);}
   finally{refreshing=false;render();}
 }
-let studioNotificationLimit=50,recordingContext=null,hiddenTransferId='';
+let studioNotificationLimit=50,recordingContext=null,hiddenTransferId='',recordingUploadCheck=null;
 function renderTransferNotice(){document.querySelector('#file-transfer-slot').innerHTML=transferPanel(cloud.transfer,'studio-',hiddenTransferId);}
 function recordingForRole(file,roleId,actorId){
   return file.actorId===actorId&&(file.roles?.length?file.roles.some(role=>role.roleId===roleId):file.roleId===roleId);
@@ -1506,7 +1506,10 @@ function renderStudioFiles(){
     const gallery=shared
       ?`<div class="recording-context"><strong>Один файл на несколько ролей</strong></div>${recordingRoleGallery(f,linked)}`
       :'';
+    const pending=f.status==='pending';
+    const uploadCheck=pending&&recordingUploadCheck?.fileId===f.fileId?recordingUploadCheck:null;
     const status=f.status==='ready'&&f.submitted?'Сдан':fileStatus(f.status);
+    const size=(pending?'Ожидаемый размер · ':'')+formatBytes(f.size);
     const roleCard=found&&!shared?`<button type="button" class="btn ghost small" data-qv-open="role"
       data-qv-project="${e(found.p.id)}" data-qv-episode="${e(found.ep.id)}" data-qv-role="${e(found.r.id)}">Карточка роли</button>`:'';
     return `<article class="recording-entry">
@@ -1514,8 +1517,11 @@ function renderStudioFiles(){
         <div class="recording-entry-body">
           <strong>${e(f.fileName)}</strong>${roleCard}
           <div class="recording-context">${e(detail)} ${vacationTag(f.actorId)}</div>${gallery}
-          <div class="recording-meta"><span>${e(formatBytes(f.size))}</span><span>${e(notificationDate(f.createdAt))}</span><span>${e(status)}</span></div>
+          <div class="recording-meta"><span>${e(size)}</span><span>${e(notificationDate(f.createdAt))}</span><span>${e(status)}</span></div>
+          ${pending?'<p class="file-hint">Если передача прервалась, актёр может продолжить её, выбрав тот же файл.</p>':''}
+          ${uploadCheck?.error?`<p class="file-error" role="status">${e(uploadCheck.error)}</p>`:''}
           <div class="recording-actions">${f.status==='ready'?`<button type="button" class="btn primary small" data-action="studio-file-download" data-file="${e(f.fileId)}" ${cloud.transfer?.state==='running'?'disabled':''}>${icon('download')}Скачать</button>${found?.r.folder&&(!shared||context?.roleId)?`<button type="button" class="btn ghost small" data-action="studio-file-download-as" data-file="${e(f.fileId)}">Выбрать папку</button>`:''}`:''}
+            ${pending?`<button type="button" class="btn ghost small" data-action="studio-file-check" data-file="${e(f.fileId)}" ${recordingUploadCheck?.running?'disabled':''}>${uploadCheck?.running?'Проверяю…':'Проверить загрузку'}</button>`:''}
             <button type="button" class="text-button" data-action="studio-file-delete" data-file="${e(f.fileId)}">Удалить из облака</button></div>
         </div>
       </div>
@@ -2332,6 +2338,20 @@ async function action(a,d,el){
         fileIds:message.recordings?.fileIds,title:notificationActor(message)+' · '+message.role.character+' · '+message.role.projectTitle});break;
     }
     case 'studio-files-refresh':cloud=await api('cloud/files',{});updateFileBadge();renderStudioFiles();break;
+    case 'studio-file-check':{
+      if(recordingUploadCheck?.running)break;
+      recordingUploadCheck={fileId:d.file,running:true};
+      renderStudioFiles();
+      try{
+        cloud=await api('cloud/files/check',{fileId:d.file});
+        updateFileBadge();
+        recordingUploadCheck=null;
+      }catch(error){
+        recordingUploadCheck={fileId:d.file,error:error.message};
+      }
+      if(modal.open&&modal.dataset.view==='recordings')renderStudioFiles();
+      break;
+    }
     case 'studio-file-download':
     case 'studio-file-download-as':{
       el.disabled=true;try{
