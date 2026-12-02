@@ -104,18 +104,14 @@ if(process.platform==='win32'){
     const common=readFileSync(join(root,'package/CloudCommon.cs'),'utf8');
     // Replace only the transport in the test assembly. Exercise the real native
     // publication method and ActorProjection, with no production network access.
-    const begin=common.indexOf('    public static class CloudHttp {');
-    const end=common.indexOf('    public static class ActorProjection {',begin);
+    const begin=common.indexOf('        public static Dictionary<string,object> Request(');
+    const end=common.indexOf('        static CloudFault Network(',begin);
     assert.ok(begin>=0&&end>begin);
     writeFileSync(join(temp,'CloudCommon.cs'),common.slice(0,begin)+`
-    public static class CloudHttp {
-      public const string DefaultServer="https://fixture.example";
-      public static System.Func<string,string,string,object,string,Dictionary<string,object>> Handler;
-      public static string Server(string value){return value;}
-      public static Dictionary<string,object> Request(string server,string path,string method,object body,string token){
-        return Handler(server,path,method,body,token);
-      }
-    }
+        public static System.Func<string,string,string,object,string,Dictionary<string,object>> Handler;
+        public static Dictionary<string,object> Request(string server,string path,string method,object body,string token){
+            return Handler(server,path,method,body,token);
+        }
 `+common.slice(end));
     const sources=['LocalServer.cs','TaskHistory.cs','ReaperLaunch.cs','StudioCloud.cs','StudioRecovery.cs','StudioVacations.cs',
       'StudioFiles.cs','FileTransfers.cs','ReviewMailbox.cs','StudioNotifications.cs','UpdateNotice.cs']

@@ -121,14 +121,12 @@ namespace FundiVoice.Desktop {
         public static void Download(string url,string folder,string name,long expected,TransferJob job){
             Receive(Create(url,"GET"),folder,name,expected,job);
         }
-        public static void DownloadFromCloud(string server,string path,string folder,string name,long expected,TransferJob job){
+        public static void DownloadFromCloud(string server,string path,string folder,string name,long expected,TransferJob job,string relayBase){
             // Never accept arbitrary URLs, redirects or user-controlled destination hosts.
             if(!Regex.IsMatch(path??"", @"\A/v1/studio/files/content\?fileId=[a-f0-9-]{36}&expires=[0-9]{10}&signature=[a-f0-9]{64}\z"))
                 throw new CloudFault(502,"invalid_download_path","Сервер вернул неверную ссылку на скачивание.");
             var origin=CloudHttp.Server(server);
-            var target=new Uri(origin+path,UriKind.Absolute);
-            if(target.GetLeftPart(UriPartial.Authority)!=origin)
-                throw new CloudFault(502,"invalid_download_host","Ссылка скачивания ведёт на посторонний сервер.");
+            var target=new Uri(CloudHttp.DownloadBase(origin,relayBase)+path,UriKind.Absolute);
             Receive(CreateVerified(target,"GET"),folder,name,expected,job);
         }
         internal static void Receive(HttpWebRequest request,string folder,string name,long expected,TransferJob job){
