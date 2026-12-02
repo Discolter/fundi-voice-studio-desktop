@@ -166,16 +166,17 @@ namespace FundiVoice {
             int number;
             if(!Guid.TryParseExact(id,"D",out parsed)||!Int32.TryParse(part,out number)||number<1||number>256||bytes.Length<1)
                 throw new CloudFault(400,"invalid_resource_part","Неверная часть файла.");
-            return FileRequest("/v1/studio/resources/files/"+parsed.ToString("D")+"/parts/"+number,"PUT",bytes);
+            return FileRequest("/v1/studio/resources/files/"+parsed.ToString("D")+"/parts/"+number,"PUT",bytes,true);
         }
-        Dictionary<string,object> FileRequest(string path,string method,object body){
+        Dictionary<string,object> FileRequest(string path,string method,object body,bool filePart=false){
             lock(syncGate){
                 string server,token;
                 lock(gate){
                     if(!Connected())throw new CloudFault(409,"not_connected","Сначала подключи Studio к серверу.");
                     server=JsonData.S(connection,"server");token=JsonData.S(connection,"token");
                 }
-                return CloudHttp.Request(server,path,method,body,token);
+                return filePart ? CloudHttp.PutFilePart(server,path,(byte[])body,token)
+                    : CloudHttp.Request(server,path,method,body,token);
             }
         }
         void RefreshFiles(bool required){
@@ -229,7 +230,7 @@ namespace FundiVoice {
                     throw new CloudFault(502,"download_name_mismatch","Сервер прислал другое имя записи. Обнови список файлов.");
                 string server;
                 lock(gate)server=JsonData.S(connection,"server");
-                job.Check();R2Transfer.DownloadFromCloud(server,downloadPath,destination,name,size,job);
+                job.Check();R2Transfer.DownloadFromCloud(server,downloadPath,destination,name,size,job,JsonData.S(response,"relayBase"));
                 // Only a verified, fully saved file can trigger the actor alert.
                 try{QueueDownloadNotification(fileId);}catch{/* Audio is saved; notification retries are best-effort. */}
             });

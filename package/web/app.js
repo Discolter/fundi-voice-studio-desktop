@@ -1,5 +1,5 @@
 import {createStudioResources} from './studio-resources.js';
-import {contentPath} from './software-library.js';
+import {cloudFileUrl,contentPath} from './software-library.js';
 import {createCasting} from './casting.js';
 import {formatBytes,storageMeter,transferPanel,fileStatus} from './file-tools.js';
 import {cloudHealth,rolePublicationKey,draftRoleCast,publishedRoleCasts} from './cloud-health.js';
@@ -3072,7 +3072,7 @@ installVisualSelects({
 });
 function castingDownload(result){
  if(!/^\/v1\/studio\/files\/content\?/.test(result.downloadPath||''))throw Error('Неверная ссылка на пробу.');
- const a=document.createElement('a');a.href=(cloud.server||'https://fundi-voice-cloud.onrender.com')+result.downloadPath;a.download=result.fileName||'';a.target='_blank';a.rel='noopener noreferrer';document.body.append(a);a.click();a.remove();
+ const a=document.createElement('a');a.href=cloudFileUrl(result.downloadPath,result,cloud.server);a.download=result.fileName||'';a.target='_blank';a.rel='noopener noreferrer';document.body.append(a);a.click();a.remove();
 }
 
 const reserveActorAvatar=actor=>safeCover(actor?.avatarPreview)||safeCover(actor?.avatar);
@@ -3121,8 +3121,10 @@ const studioResources=createStudioResources({
     if(!response.ok)throw Error(result.error||'Не удалось передать часть файла.');
     return result;
   },
-  resolveUrl:async id=>new URL(contentPath(await api('cloud/resources',{
-    action:'resources/files/download',data:{id}})),cloud.server).href,
+  resolveUrl:async id=>{
+    const result=await api('cloud/resources',{action:'resources/files/download',data:{id}});
+    return cloudFileUrl(contentPath(result),result,cloud.server);
+  },
   reservesChanged:()=>{
     if(ui.siteMode!=='studio')return;
     if(['detail','mytasks'].includes(ui.page)&&!modal.open&&!isActorPickerOpen()){render();return;}
